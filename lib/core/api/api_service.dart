@@ -19,10 +19,10 @@ class ApiService {
     throw Exception('Error ${res.statusCode}: ${res.body}');
   }
 
-  Future<String> post(String path, Map<String, dynamic> body,
-      {Map<String, String>? headers}) async {
-    final res = await _request(path,
-        headers: headers ?? {}, body: jsonEncode(body));
+  Future<String> post(String path, dynamic body,
+      {Map<String, String> headers = const {}}) async {
+    final effectiveHeaders = headers..addAll({'Content-Type': 'application/json'});
+    final res = await _request(path, headers: effectiveHeaders, body: jsonEncode(body));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return res.body;
     }
