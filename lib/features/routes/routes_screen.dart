@@ -72,7 +72,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
       builder: (_) => AlertDialog(
         title: Text('Paradas de la ruta'),
         content: SingleChildScrollView(
-          child: List.builder(
+          child: ListView.builder(
             itemCount: paradas.length,
             itemBuilder: (context, i) {
               final p = paradas[i];

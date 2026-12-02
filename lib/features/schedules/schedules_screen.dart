@@ -7,7 +7,7 @@ class SchedulesScreen extends StatefulWidget {
   final String rutaId;
   final String nombreRuta;
   @override
-  State<SchedulesScreen> createState() => _SchedulesScreenState;
+  State<SchedulesScreen> createState() => _SchedulesScreenState();
 }
 
 class _SchedulesScreenState extends State<SchedulesScreen> {
@@ -52,7 +52,10 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
       return Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_horarios.isEmpty) {
-      return Scaffold(appBar: AppBar(title: Text('Horarios - ${widget.nombreRuta}')), body: Center(child: Text('No hay horarios disponibles'));
+      return Scaffold(
+        appBar: AppBar(title: Text('Horarios - ${widget.nombreRuta}')),
+        body: Center(child: Text('No hay horarios disponibles')),
+      );
     }
     return Scaffold(
       appBar: AppBar(title: Text('Horarios - ${widget.nombreRuta}'), actions: [IconButton(icon: Icon(Icons.calendar_today), onPressed: _cambiarFecha)]),
