@@ -62,6 +62,22 @@ class ApiService {
     throw Exception('Error ${res.statusCode}: ${res.body}');
   }
 
+  Future<Map<String, dynamic>> getMap(
+    String path, {
+    Map<String, String>? headers,
+    Map<String, String>? queryParameters,
+  }) async {
+    final res = await _request(
+      path,
+      headers: headers,
+      queryParameters: queryParameters,
+    );
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    }
+    throw Exception('Error ${res.statusCode}: ${res.body}');
+  }
+
   Future<String> post(
     String path,
     dynamic body, {

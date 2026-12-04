@@ -8,6 +8,7 @@ import '../features/bookings/validate_qr_screen.dart';
 import '../features/fares/fares_screen.dart';
 import '../features/routes/routes_screen.dart';
 import '../features/schedules/schedules_screen.dart';
+import '../features/tracking/bus_map_screen.dart';
 import '../features/trips/driver_trip_screen.dart';
 import '../features/trips/trips_search_screen.dart';
 
@@ -64,6 +65,10 @@ class _TosabusHomeState extends State<TosabusHome> {
         icon: Icon(Icons.play_circle_outline),
         label: 'Mi viaje',
       ),
+      BottomNavigationBarItem(
+        icon: Icon(Icons.map),
+        label: 'Mapa',
+      ),
     ];
 
     return Scaffold(
@@ -116,6 +121,11 @@ class _TabsBody extends StatelessWidget {
       case 7:
         return const DriverTripScreen(
           tripId: 'viaje-demo-1',
+        );
+      case 8:
+        return const BusMapScreen(
+          tripId: 'viaje-demo-1',
+          routeId: 'ruta-demo-1',
         );
       default:
         return RoutesScreen();
