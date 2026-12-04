@@ -3,6 +3,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
 import 'package:tosabus_mobile/features/bookings/booking_service.dart';
 import 'package:tosabus_mobile/features/bookings/ticket.dart';
+import 'package:tosabus_mobile/features/payments/payment_screen.dart';
 
 /// Muestra el boleto digital del pasajero con su código QR (T-17, T-18, RF-13, RF-14).
 ///
@@ -113,6 +114,31 @@ class _TicketScreenState extends State<TicketScreen> {
               _SeccionQr(ticket: _ticket),
               const SizedBox(height: 24),
               _DetallesBoleto(ticket: _ticket),
+              if (_ticket.status == TicketStatus.reservado) ...[
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    final actualizado = await Navigator.of(context).push<Ticket>(
+                      MaterialPageRoute<Ticket>(
+                        builder: (_) => PaymentScreen(ticket: _ticket),
+                      ),
+                    );
+                    if (actualizado != null && mounted) {
+                      setState(() => _ticket = actualizado);
+                    }
+                  },
+                  icon: const Icon(Icons.payment),
+                  label: const Text('Pagar boleto'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: TosabusColors.verdeTosaBus,
+                    foregroundColor: TosabusColors.blanco,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
               if (_ticket.canCancel) ...[
                 const SizedBox(height: 24),
                 OutlinedButton.icon(
