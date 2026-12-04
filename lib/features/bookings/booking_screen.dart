@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
 import 'package:tosabus_mobile/features/bookings/booking_service.dart';
+import 'package:tosabus_mobile/features/bookings/ticket.dart';
+import 'package:tosabus_mobile/features/bookings/ticket_screen.dart';
 
-/// Pantalla de reserva de asiento con bloqueo y sin duplicados (T-15, RF-11).
+/// Pantalla de reserva de asiento con bloqueo y sin duplicados
+/// (T-15, T-17, RF-11, RF-13).
 class BookingScreen extends StatefulWidget {
   final String journeyId;
   final String passengerId;
@@ -51,33 +54,70 @@ class _BookingScreenState extends State<BookingScreen> {
     });
 
     try {
-      await _service.reserveSeat(
+      final ticket = await _service.reserveSeat(
         journeyId: widget.journeyId,
         passengerId: widget.passengerId,
         seatNumber: seatNumber,
       );
 
-      if (mounted) {
-        setState(() {
-          _occupiedSeats.add(seatNumber);
-          _selectedSeat = null;
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('¡Asiento reservado con éxito!'),
-            backgroundColor: TosabusColors.verdeExito,
-          ),
-        );
+      if (!mounted) {
+        return;
       }
+
+      setState(() {
+        _occupiedSeats.add(seatNumber);
+        _selectedSeat = null;
+        _isLoading = false;
+      });
+
+      await _mostrarConfirmacion(ticket);
     } catch (e) {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'No se pudo reservar el asiento. Puede que ya esté ocupado.';
+          _errorMessage =
+              'No se pudo reservar el asiento. Puede que ya esté ocupado.';
         });
       }
     }
+  }
+
+  /// Confirma la reserva y ofrece abrir el boleto digital (T-17, RF-13).
+  Future<void> _mostrarConfirmacion(Ticket ticket) async {
+    final verBoleto = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(
+          Icons.check_circle,
+          color: TosabusColors.verdeExito,
+          size: 40,
+        ),
+        title: const Text('Asiento reservado'),
+        content: Text(
+          ticket.hasQrCode
+              ? 'El asiento ${ticket.seatNumber} quedó reservado. Tu boleto ya está listo.'
+              : 'El asiento ${ticket.seatNumber} quedó reservado. El código QR se habilitará cuando se confirme el pago.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cerrar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Ver boleto'),
+          ),
+        ],
+      ),
+    );
+
+    if (verBoleto != true || !mounted) {
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => TicketScreen(ticket: ticket)),
+    );
   }
 
   @override
