@@ -68,6 +68,12 @@ class Ticket {
   /// Un boleto solo permite abordar cuando está emitido y tiene QR (RF-13).
   bool get canBoard => status == TicketStatus.emitido && hasQrCode;
 
+  /// Solo se pueden cancelar reservas o boletos que no han sido usados/cancelados/expirados (T-18, RF-14).
+  bool get canCancel =>
+      status == TicketStatus.reservado ||
+      status == TicketStatus.pagado ||
+      status == TicketStatus.emitido;
+
   static DateTime? _parseDate(Object? value) {
     if (value is String) {
       return DateTime.tryParse(value);
