@@ -3,7 +3,21 @@ import 'dart:convert';
 import 'package:tosabus_mobile/core/api/api_service.dart';
 import 'package:tosabus_mobile/features/bookings/ticket.dart';
 
-/// Servicio para gestionar reservas de asientos (T-15, T-17, T-18, RF-11, RF-13, RF-14).
+/// Excepción tipada al validar un código QR (T-20, RF-16).
+class QrValidationException implements Exception {
+  const QrValidationException({
+    required this.isAlreadyUsed,
+    required this.message,
+  });
+
+  final bool isAlreadyUsed;
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Servicio para gestionar reservas de asientos (T-15, T-17, T-18, T-19, T-20).
 class BookingService {
   final ApiService api;
   BookingService({ApiService? api}) : api = api ?? ApiService();
@@ -56,5 +70,32 @@ class BookingService {
         .whereType<Map<String, dynamic>>()
         .map(Ticket.fromJson)
         .toList();
+  }
+
+  /// Valida el código QR de un boleto por el conductor (T-20, RF-16).
+  Future<Ticket> validateQr({
+    required String qrCode,
+    required String driverId,
+    required String journeyId,
+  }) async {
+    try {
+      final res = await api.post('/bookings/validar-qr', {
+        'codigoQR': qrCode.trim(),
+        'conductorId': driverId,
+        'viajeId': journeyId.trim(),
+      });
+      final data = jsonDecode(res) as Map<String, dynamic>;
+      return Ticket.fromJson(data);
+    } catch (e) {
+      final texto = e.toString();
+      final yaUsado =
+          texto.contains('409') || texto.toLowerCase().contains('usado');
+      throw QrValidationException(
+        isAlreadyUsed: yaUsado,
+        message: yaUsado
+            ? 'Este boleto ya fue usado anteriormente.'
+            : 'Código QR inválido o no corresponde a este viaje.',
+      );
+    }
   }
 }

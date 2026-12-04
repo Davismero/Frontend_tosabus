@@ -4,6 +4,7 @@ import '../core/theme/tosabus_colors.dart';
 import '../core/theme/tosabus_theme.dart';
 import '../features/bookings/booking_screen.dart';
 import '../features/bookings/ticket_history_screen.dart';
+import '../features/bookings/validate_qr_screen.dart';
 import '../features/fares/fares_screen.dart';
 import '../features/routes/routes_screen.dart';
 import '../features/schedules/schedules_screen.dart';
@@ -54,6 +55,10 @@ class _TosabusHomeState extends State<TosabusHome> {
         icon: Icon(Icons.receipt_long),
         label: 'Boletos',
       ),
+      BottomNavigationBarItem(
+        icon: Icon(Icons.qr_code_scanner),
+        label: 'Validar QR',
+      ),
     ];
 
     return Scaffold(
@@ -97,6 +102,11 @@ class _TabsBody extends StatelessWidget {
       case 5:
         return const TicketHistoryScreen(
           passengerId: 'pasajero-demo-1',
+        );
+      case 6:
+        return const ValidateQrScreen(
+          driverId: 'conductor-demo-1',
+          initialJourneyId: 'viaje-demo-1',
         );
       default:
         return RoutesScreen();
