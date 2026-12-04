@@ -48,6 +48,7 @@ ThemeData tosabusTheme({Brightness brightness = Brightness.light}) {
     useMaterial3: true,
     brightness: brightness,
     colorScheme: esquema,
+    fontFamily: 'Inter',
     fontFamilyFallback: const <String>['System UI', 'sans-serif'],
     scaffoldBackgroundColor: TosabusColors.cremaVerdoso,
     canvasColor: TosabusColors.cremaVerdoso,
@@ -56,7 +57,7 @@ ThemeData tosabusTheme({Brightness brightness = Brightness.light}) {
       backgroundColor: TosabusColors.verdeTosaBus,
       foregroundColor: TosabusColors.blanco,
       titleTextStyle: const TextStyle(
-        
+        fontFamily: 'Inter',
         fontSize: 20,
         fontWeight: FontWeight.w500,
         color: TosabusColors.blanco,
@@ -79,7 +80,7 @@ ThemeData tosabusTheme({Brightness brightness = Brightness.light}) {
           borderRadius: BorderRadius.circular(_radio),
         ),
         textStyle: const TextStyle(
-          
+          fontFamily: 'Inter',
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -121,7 +122,7 @@ ThemeData tosabusTheme({Brightness brightness = Brightness.light}) {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: TosabusColors.verdeExito,
       contentTextStyle: const TextStyle(
-        
+        fontFamily: 'Inter',
         color: TosabusColors.blanco,
       ),
       actionTextColor: TosabusColors.dorado,
@@ -139,7 +140,7 @@ ThemeData tosabusTheme({Brightness brightness = Brightness.light}) {
         borderRadius: BorderRadius.circular(_radio),
       ),
       labelStyle: const TextStyle(
-        
+        fontFamily: 'Inter',
         color: TosabusColors.carbonVerdoso,
       ),
     ),
@@ -147,23 +148,23 @@ ThemeData tosabusTheme({Brightness brightness = Brightness.light}) {
     primaryIconTheme: const IconThemeData(color: TosabusColors.verdeTosaBus),
     textTheme: const TextTheme(
       bodyLarge: TextStyle(
-        
+        fontFamily: 'Inter',
         color: TosabusColors.carbonVerdoso,
       ),
       bodyMedium: TextStyle(
-        
+        fontFamily: 'Inter',
         color: TosabusColors.carbonVerdoso,
       ),
       bodySmall: TextStyle(
-        
+        fontFamily: 'Inter',
         color: TosabusColors.grisMusgo,
       ),
       titleLarge: TextStyle(
-        
+        fontFamily: 'Inter',
         color: TosabusColors.carbonVerdoso,
       ),
       titleMedium: TextStyle(
-        
+        fontFamily: 'Inter',
         color: TosabusColors.carbonVerdoso,
       ),
     ),
