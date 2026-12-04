@@ -65,5 +65,14 @@ void main() {
         throwsStateError,
       );
     });
+    test('consulta ETA del viaje para una parada (T-26, RF-26)', () async {
+      final client = _TrackingMockHttpClient();
+      final service = TrackingService(api: ApiService(client: client));
+
+      await service.getEta(tripId: 'viaje-1', stopId: 'parada-1');
+
+      expect(client.ultimaUrl?.path, endsWith('/tracking/viajes/viaje-1/eta'));
+      expect(client.ultimaUrl?.queryParameters['paradaId'], 'parada-1');
+    });
   });
 }

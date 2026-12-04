@@ -41,4 +41,15 @@ class TrackingService {
   Future<Map<String, dynamic>> getLatestLocation(String tripId) async {
     return api.getMap('/tracking/viajes/$tripId/ultima');
   }
+
+  /// Estima el tiempo de llegada del bus a una parada (T-26, RF-26).
+  Future<Map<String, dynamic>> getEta({
+    required String tripId,
+    required String stopId,
+  }) async {
+    return api.getMap(
+      '/tracking/viajes/$tripId/eta',
+      queryParameters: {'paradaId': stopId},
+    );
+  }
 }

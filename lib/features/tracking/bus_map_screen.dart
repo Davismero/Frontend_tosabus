@@ -38,6 +38,10 @@ class _BusMapScreenState extends State<BusMapScreen> {
 
   Timer? _pollingTimer;
   List<Map<String, dynamic>> _paradas = const [];
+  String? _paradaSeleccionadaId;
+  Map<String, dynamic>? _etaActual;
+  bool _cargandoEta = false;
+  String? _errorEta;
   LatLng? _posicionBus;
   double? _velocidadKmh;
   bool _cargando = true;
@@ -76,12 +80,20 @@ class _BusMapScreenState extends State<BusMapScreen> {
     try {
       final lista = await _routesService.stops(widget.routeId);
       if (!mounted) return;
+      final paradas = lista
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final primeraConId = paradas
+          .map((p) => p['id']?.toString())
+          .firstWhere((id) => id != null && id.isNotEmpty, orElse: () => null);
       setState(() {
-        _paradas = lista
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
+        _paradas = paradas;
+        _paradaSeleccionadaId ??= primeraConId;
       });
+      if (_paradaSeleccionadaId != null) {
+        await _actualizarEta();
+      }
     } catch (_) {
       // Mantiene las paradas conocidas en memoria (RNF-11).
     }
@@ -98,10 +110,39 @@ class _BusMapScreenState extends State<BusMapScreen> {
         _velocidadKmh = (data['velocidadKmh'] as num?)?.toDouble();
         _sinConexion = false;
       });
+      await _actualizarEta();
     } catch (_) {
       if (!mounted) return;
       // Tolerancia a fallas de conexión: mantiene último dato conocido (RNF-11).
       setState(() => _sinConexion = true);
+    }
+  }
+
+  Future<void> _actualizarEta() async {
+    final paradaId = _paradaSeleccionadaId;
+    if (paradaId == null || paradaId.isEmpty) return;
+    if (mounted) {
+      setState(() {
+        _cargandoEta = true;
+        _errorEta = null;
+      });
+    }
+    try {
+      final data = await _trackingService.getEta(
+        tripId: widget.tripId,
+        stopId: paradaId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _etaActual = data;
+        _cargandoEta = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _cargandoEta = false;
+        _errorEta = 'ETA no disponible aún';
+      });
     }
   }
 
@@ -172,6 +213,7 @@ class _BusMapScreenState extends State<BusMapScreen> {
               ],
             ),
           ),
+          if (_paradas.isNotEmpty) _buildPanelEta(),
           Expanded(
             child: _cargando
                 ? const Center(child: CircularProgressIndicator())
@@ -208,10 +250,24 @@ class _BusMapScreenState extends State<BusMapScreen> {
                                 ),
                                 width: 36,
                                 height: 36,
-                                child: const Icon(
-                                  Icons.location_on,
-                                  color: TosabusColors.azulCielo,
-                                  size: 32,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    final id = p['id']?.toString();
+                                    if (id == null || id.isEmpty) return;
+                                    setState(() => _paradaSeleccionadaId = id);
+                                    _actualizarEta();
+                                  },
+                                  child: Icon(
+                                    Icons.location_on,
+                                    color: p['id']?.toString() ==
+                                            _paradaSeleccionadaId
+                                        ? TosabusColors.verdeTosaBus
+                                        : TosabusColors.azulCielo,
+                                    size: p['id']?.toString() ==
+                                            _paradaSeleccionadaId
+                                        ? 36
+                                        : 32,
+                                  ),
                                 ),
                               ),
                           if (_posicionBus != null)
@@ -239,6 +295,86 @@ class _BusMapScreenState extends State<BusMapScreen> {
                       ),
                     ],
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPanelEta() {
+    final paradasConId = _paradas
+        .where((p) => p['id'] != null && p['id'].toString().isNotEmpty)
+        .toList();
+    if (paradasConId.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final minutos = (_etaActual?['minutosEstimados'] as num?)?.toInt();
+    final distanciaKm = (_etaActual?['distanciaKm'] as num?)?.toDouble();
+    final nombreParada = _etaActual?['nombreParada']?.toString() ?? 'la parada';
+    final textoEta = minutos != null
+        ? (minutos == 0
+            ? 'Llegando a $nombreParada (${distanciaKm?.toStringAsFixed(2) ?? '0'} km)'
+            : 'Llegada a $nombreParada: ~$minutos min (${distanciaKm?.toStringAsFixed(1) ?? '0'} km)')
+        : _cargandoEta
+            ? 'Calculando tiempo estimado de llegada...'
+            : (_errorEta ?? 'Selecciona una parada para ver la llegada');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: const BoxDecoration(
+        color: TosabusColors.blanco,
+        border: Border(
+          bottom: BorderSide(color: TosabusColors.grisBorde),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _paradaSeleccionadaId,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Parada de destino',
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+            items: [
+              for (final p in paradasConId)
+                DropdownMenuItem<String>(
+                  value: p['id'].toString(),
+                  child: Text(
+                    p['nombre']?.toString() ?? 'Parada',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (nuevoId) {
+              if (nuevoId == null || nuevoId == _paradaSeleccionadaId) return;
+              setState(() => _paradaSeleccionadaId = nuevoId);
+              _actualizarEta();
+            },
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(
+                Icons.access_time,
+                color: TosabusColors.verdeTosaBus,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  textoEta,
+                  style: const TextStyle(
+                    color: TosabusColors.carbonVerdoso,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
