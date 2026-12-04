@@ -15,6 +15,7 @@ void main() {
     expect(find.text('Viajes'), findsOneWidget);
     expect(find.text('Reservar'), findsOneWidget);
     expect(find.text('Boletos'), findsOneWidget);
+    expect(find.text('Validar QR'), findsOneWidget);
   });
 
   test('el tema usa el verde de TosaBus como color primario', () {
