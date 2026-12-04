@@ -1,21 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
+import 'package:tosabus_mobile/features/tracking/tracking_service.dart';
 import 'package:tosabus_mobile/features/trips/trips_service.dart';
 
-/// Pantalla de control de viaje del conductor (T-22, RF-23).
-/// Al iniciar, el viaje pasa a `en_curso` y se activa el envío de ubicación;
-/// al finalizar, pasa a `completado` y el envío se detiene.
+/// Pantalla de control de viaje del conductor (T-22, T-23, RF-23, RF-24, RF-28).
+/// Al iniciar, el viaje pasa a `en_curso`; el envío de ubicación requiere
+/// consentimiento explícito del conductor y se detiene al finalizar el viaje.
 class DriverTripScreen extends StatefulWidget {
   const DriverTripScreen({
     super.key,
     required this.tripId,
+    this.driverId = 'conductor-demo-1',
     this.initialStatus = 'programado',
     this.tripsService,
+    this.trackingService,
   });
 
   final String tripId;
+  final String driverId;
   final String initialStatus;
   final TripsService? tripsService;
+  final TrackingService? trackingService;
 
   @override
   State<DriverTripScreen> createState() => _DriverTripScreenState();
@@ -23,18 +28,23 @@ class DriverTripScreen extends StatefulWidget {
 
 class _DriverTripScreenState extends State<DriverTripScreen> {
   late final TripsService _service;
+  late final TrackingService _trackingService;
   late String _estado;
   bool _cargando = false;
+  bool _consentimientoUbicacion = false;
+  bool _enviandoUbicacion = false;
+  String? _ultimoEnvio;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _service = widget.tripsService ?? TripsService();
+    _trackingService = widget.trackingService ?? TrackingService();
     _estado = widget.initialStatus;
   }
 
-  bool get _gpsActivo => _estado == 'en_curso';
+  bool get _gpsActivo => _estado == 'en_curso' && _consentimientoUbicacion;
 
   Future<void> _iniciarViaje() async {
     setState(() {
@@ -74,6 +84,34 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
       setState(() {
         _cargando = false;
         _error = 'No se pudo finalizar el viaje.';
+      });
+    }
+  }
+
+  Future<void> _enviarUbicacion() async {
+    if (!_gpsActivo) return;
+    setState(() {
+      _enviandoUbicacion = true;
+      _error = null;
+    });
+    try {
+      await _trackingService.sendLocation(
+        tripId: widget.tripId,
+        driverId: widget.driverId,
+        latitude: -0.7856,
+        longitude: -80.2367,
+        consentGranted: _consentimientoUbicacion,
+      );
+      if (!mounted) return;
+      setState(() {
+        _enviandoUbicacion = false;
+        _ultimoEnvio = 'Ubicación enviada correctamente';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _enviandoUbicacion = false;
+        _error = 'No se pudo enviar la ubicación. Se reintentará al recuperar conexión.';
       });
     }
   }
@@ -144,6 +182,25 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
             const SizedBox(height: 16),
             Card(
               margin: EdgeInsets.zero,
+              child: SwitchListTile(
+                value: _consentimientoUbicacion,
+                activeThumbColor: TosabusColors.verdeTosaBus,
+                title: const Text(
+                  'Compartir ubicación GPS',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Solo se comparte mientras el viaje esté en curso (RF-28).',
+                ),
+                onChanged: _estado == 'completado' || _estado == 'cancelado'
+                    ? null
+                    : (valor) =>
+                        setState(() => _consentimientoUbicacion = valor),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              margin: EdgeInsets.zero,
               child: ExpansionTile(
                 leading: const Icon(
                   Icons.info_outline,
@@ -158,8 +215,18 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 ],
               ),
             ),
+            if (_ultimoEnvio != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _ultimoEnvio!,
+                style: const TextStyle(
+                  color: TosabusColors.verdeExito,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             if (_error != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Text(
                 _error!,
                 style: const TextStyle(
@@ -175,7 +242,19 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 icon: const Icon(Icons.play_arrow),
                 label: Text(_cargando ? 'Iniciando...' : 'Iniciar viaje'),
               )
-            else if (_estado == 'en_curso')
+            else if (_estado == 'en_curso') ...[
+              OutlinedButton.icon(
+                onPressed: (!_gpsActivo || _enviandoUbicacion)
+                    ? null
+                    : _enviarUbicacion,
+                icon: const Icon(Icons.my_location),
+                label: Text(
+                  _enviandoUbicacion
+                      ? 'Enviando ubicación...'
+                      : 'Enviar ubicación ahora',
+                ),
+              ),
+              const SizedBox(height: 12),
               ElevatedButton.icon(
                 onPressed: _cargando ? null : _finalizarViaje,
                 style: ElevatedButton.styleFrom(
@@ -185,6 +264,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 icon: const Icon(Icons.stop),
                 label: Text(_cargando ? 'Finalizando...' : 'Finalizar viaje'),
               ),
+            ],
           ],
         ),
       ),
