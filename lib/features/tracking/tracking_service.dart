@@ -39,10 +39,6 @@ class TrackingService {
 
   /// Consulta la última ubicación registrada de un viaje.
   Future<Map<String, dynamic>> getLatestLocation(String tripId) async {
-    final res = await api.getList('/tracking/viajes/$tripId/ultima');
-    if (res.isEmpty) {
-      return <String, dynamic>{};
-    }
-    return Map<String, dynamic>.from(res.first as Map);
+    return api.getMap('/tracking/viajes/$tripId/ultima');
   }
 }
