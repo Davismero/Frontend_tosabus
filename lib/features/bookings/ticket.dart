@@ -24,7 +24,7 @@ enum TicketStatus {
   }
 }
 
-/// Boleto digital del pasajero (T-17, RF-13).
+/// Boleto digital del pasajero (T-17, T-18, T-19, RF-13, RF-14, RF-15).
 ///
 /// El código QR solo existe cuando el backend emitió el boleto después del
 /// pago; una reserva sin pagar todavía no tiene QR.
@@ -38,6 +38,7 @@ class Ticket {
     this.qrCode,
     this.usedAt,
     this.createdAt,
+    this.expiresAt,
   });
 
   factory Ticket.fromJson(Map<String, dynamic> json) {
@@ -50,6 +51,7 @@ class Ticket {
       qrCode: json['codigoQR'] as String?,
       usedAt: _parseDate(json['fechaUso']),
       createdAt: _parseDate(json['creadoEn']),
+      expiresAt: _parseDate(json['expiraEn']),
     );
   }
 
@@ -61,6 +63,7 @@ class Ticket {
   final String? qrCode;
   final DateTime? usedAt;
   final DateTime? createdAt;
+  final DateTime? expiresAt;
 
   /// Indica si el boleto ya tiene un código QR para mostrar.
   bool get hasQrCode => qrCode != null && qrCode!.trim().isNotEmpty;
@@ -73,6 +76,15 @@ class Ticket {
       status == TicketStatus.reservado ||
       status == TicketStatus.pagado ||
       status == TicketStatus.emitido;
+
+  /// Boletos próximos/activos en el historial (T-19, RF-15).
+  bool get isUpcoming => canCancel;
+
+  /// Boletos pasados o inactivos en el historial (T-19, RF-15).
+  bool get isPast =>
+      status == TicketStatus.usado ||
+      status == TicketStatus.cancelado ||
+      status == TicketStatus.expirado;
 
   static DateTime? _parseDate(Object? value) {
     if (value is String) {
