@@ -8,6 +8,7 @@ import '../features/bookings/validate_qr_screen.dart';
 import '../features/fares/fares_screen.dart';
 import '../features/routes/routes_screen.dart';
 import '../features/schedules/schedules_screen.dart';
+import '../features/trips/driver_trip_screen.dart';
 import '../features/trips/trips_search_screen.dart';
 
 /// Raíz de la aplicación TosaBus (T-02, T-09, T-14, T-15).
@@ -59,6 +60,10 @@ class _TosabusHomeState extends State<TosabusHome> {
         icon: Icon(Icons.qr_code_scanner),
         label: 'Validar QR',
       ),
+      BottomNavigationBarItem(
+        icon: Icon(Icons.play_circle_outline),
+        label: 'Mi viaje',
+      ),
     ];
 
     return Scaffold(
@@ -107,6 +112,10 @@ class _TabsBody extends StatelessWidget {
         return const ValidateQrScreen(
           driverId: 'conductor-demo-1',
           initialJourneyId: 'viaje-demo-1',
+        );
+      case 7:
+        return const DriverTripScreen(
+          tripId: 'viaje-demo-1',
         );
       default:
         return RoutesScreen();
