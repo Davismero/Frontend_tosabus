@@ -1,16 +1,98 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
+import 'package:tosabus_mobile/features/bookings/booking_service.dart';
 import 'package:tosabus_mobile/features/bookings/ticket.dart';
 
-/// Muestra el boleto digital del pasajero con su código QR (T-17, RF-13).
+/// Muestra el boleto digital del pasajero con su código QR (T-17, T-18, RF-13, RF-14).
 ///
 /// Si el boleto todavía no tiene QR (reserva sin pago confirmado), la pantalla
-/// explica el estado en lugar de inventar un código.
-class TicketScreen extends StatelessWidget {
-  const TicketScreen({super.key, required this.ticket});
+/// explica el estado en lugar de inventar un código. Permite cancelar si está activo.
+class TicketScreen extends StatefulWidget {
+  const TicketScreen({
+    super.key,
+    required this.ticket,
+    this.bookingService,
+  });
 
   final Ticket ticket;
+  final BookingService? bookingService;
+
+  @override
+  State<TicketScreen> createState() => _TicketScreenState();
+}
+
+class _TicketScreenState extends State<TicketScreen> {
+  late Ticket _ticket;
+  late final BookingService _bookingService;
+  bool _cancelando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticket = widget.ticket;
+    _bookingService = widget.bookingService ?? BookingService();
+  }
+
+  Future<void> _confirmarCancelacion() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(
+          Icons.warning_amber_rounded,
+          color: TosabusColors.naranja,
+          size: 40,
+        ),
+        title: const Text('Cancelar reserva'),
+        content: Text(
+          '¿Deseas cancelar el asiento ${_ticket.seatNumber}? Esta acción liberará el asiento.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('No, mantener'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: TosabusColors.rojo,
+              foregroundColor: TosabusColors.blanco,
+            ),
+            child: const Text('Sí, cancelar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true || !mounted) {
+      return;
+    }
+
+    setState(() => _cancelando = true);
+    try {
+      final actualizado = await _bookingService.cancelBooking(_ticket.id);
+      if (!mounted) return;
+      setState(() {
+        _ticket = actualizado;
+        _cancelando = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Reserva cancelada y asiento liberado'),
+          backgroundColor: TosabusColors.verdeExito,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _cancelando = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo cancelar la reserva. Intenta nuevamente.'),
+          backgroundColor: TosabusColors.rojo,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,12 +108,34 @@ class TicketScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _TarjetaAsiento(ticket: ticket),
+              _TarjetaAsiento(ticket: _ticket),
               const SizedBox(height: 24),
-              _SeccionQr(ticket: ticket),
+              _SeccionQr(ticket: _ticket),
               const SizedBox(height: 24),
-              _DetallesBoleto(ticket: ticket),
-              const SizedBox(height: 24),
+              _DetallesBoleto(ticket: _ticket),
+              if (_ticket.canCancel) ...[
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  onPressed: _cancelando ? null : _confirmarCancelacion,
+                  icon: _cancelando
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.cancel_outlined),
+                  label: Text(_cancelando ? 'Cancelando...' : 'Cancelar reserva'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: TosabusColors.rojo,
+                    side: const BorderSide(color: TosabusColors.rojo),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.arrow_back),
