@@ -37,6 +37,25 @@ class _MapMockHttpClient extends http.BaseClient {
       );
     }
 
+    if (request.url.path.endsWith('/eta')) {
+      final paradaId = request.url.queryParameters['paradaId'];
+      final esSegunda = paradaId == 'par-2';
+      final eta = jsonEncode({
+        'viajeId': 'viaje-1',
+        'paradaId': paradaId ?? 'par-1',
+        'nombreParada': esSegunda ? 'Parque Chone' : 'Terminal Tosagua',
+        'distanciaKm': esSegunda ? 9.2 : 4.5,
+        'minutosEstimados': esSegunda ? 12 : 6,
+        'llegadaEstimada': '2026-12-04T01:06:00.000Z',
+        'actualizadoEn': '2026-12-04T01:00:00.000Z',
+      });
+      return http.StreamedResponse(
+        Stream.fromIterable([utf8.encode(eta)]),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+
     final loc = jsonEncode({
       'id': 'ubi-1',
       'viajeId': 'viaje-1',
@@ -79,8 +98,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bus en vivo (52 km/h)'), findsOneWidget);
+    expect(find.text('Llegada a Terminal Tosagua: ~6 min (4.5 km)'), findsOneWidget);
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.byIcon(Icons.location_on), findsNWidgets(2));
     expect(find.byIcon(Icons.directions_bus), findsOneWidget);
+
+    // Cambiar parada en el selector y verificar actualización de ETA (T-26, RF-26).
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Parque Chone').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Llegada a Parque Chone: ~12 min (9.2 km)'), findsOneWidget);
   });
 }
