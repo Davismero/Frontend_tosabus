@@ -5,15 +5,19 @@ import 'package:tosabus_mobile/features/bookings/ticket.dart';
 import 'package:tosabus_mobile/features/bookings/ticket_screen.dart';
 
 /// Pantalla de reserva de asiento con bloqueo y sin duplicados
-/// (T-15, T-17, RF-11, RF-13).
+/// (T-15, T-17, T-21, RF-10, RF-11, RF-13).
 class BookingScreen extends StatefulWidget {
   final String journeyId;
   final String passengerId;
+  final int totalSeats;
+  final BookingService? bookingService;
 
   const BookingScreen({
     super.key,
     required this.journeyId,
     required this.passengerId,
+    this.totalSeats = 40,
+    this.bookingService,
   });
 
   @override
@@ -21,26 +25,39 @@ class BookingScreen extends StatefulWidget {
 }
 
 class _BookingScreenState extends State<BookingScreen> {
-  final BookingService _service = BookingService();
-  final int totalSeats = 40;
+  late final BookingService _service;
 
   int? _selectedSeat;
-  final Set<int> _occupiedSeats = {}; // Asientos ya ocupados (simulado)
+  Set<int> _occupiedSeats = <int>{};
+  bool _loadingSeats = true;
   bool _isLoading = false;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
+    _service = widget.bookingService ?? BookingService();
     _loadOccupiedSeats();
   }
 
+  /// Carga los asientos ocupados desde los boletos activos del viaje (T-21, RF-10).
   Future<void> _loadOccupiedSeats() async {
-    // Simular carga de asientos ocupados desde el backend
-    // En una implementación real, esto vendría de un endpoint de disponibilidad
-    setState(() {
-      _occupiedSeats.addAll({3, 7, 12, 25, 31});
-    });
+    setState(() => _loadingSeats = true);
+    try {
+      final boletos = await _service.listTickets(journeyId: widget.journeyId);
+      final ocupados = boletos
+          .where((b) => b.isUpcoming)
+          .map((b) => b.seatNumber)
+          .toSet();
+      if (!mounted) return;
+      setState(() {
+        _occupiedSeats = ocupados;
+        _loadingSeats = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingSeats = false);
+    }
   }
 
   bool _isSeatOccupied(int seat) => _occupiedSeats.contains(seat);
@@ -65,24 +82,24 @@ class _BookingScreenState extends State<BookingScreen> {
       }
 
       setState(() {
-        _occupiedSeats.add(seatNumber);
+        _occupiedSeats = {..._occupiedSeats, seatNumber};
         _selectedSeat = null;
         _isLoading = false;
       });
 
       await _mostrarConfirmacion(ticket);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage =
-              'No se pudo reservar el asiento. Puede que ya esté ocupado.';
-        });
-      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage =
+            'No se pudo reservar el asiento. Puede que ya esté ocupado.';
+      });
+      await _loadOccupiedSeats();
     }
   }
 
-  /// Confirma la reserva y ofrece abrir el boleto digital (T-17, RF-13).
+  /// Confirma la reserva y ofrece abrir el boleto digital (T-17, T-21, RF-13).
   Future<void> _mostrarConfirmacion(Ticket ticket) async {
     final verBoleto = await showDialog<bool>(
       context: context,
@@ -116,8 +133,14 @@ class _BookingScreenState extends State<BookingScreen> {
     }
 
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => TicketScreen(ticket: ticket)),
+      MaterialPageRoute<void>(
+        builder: (_) => TicketScreen(
+          ticket: ticket,
+          bookingService: _service,
+        ),
+      ),
     );
+    await _loadOccupiedSeats();
   }
 
   @override
@@ -127,6 +150,13 @@ class _BookingScreenState extends State<BookingScreen> {
         title: const Text('Reservar Asiento'),
         backgroundColor: TosabusColors.verdeTosaBus,
         foregroundColor: TosabusColors.blanco,
+        actions: [
+          IconButton(
+            onPressed: _loadingSeats ? null : _loadOccupiedSeats,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Actualizar disponibilidad',
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -145,12 +175,27 @@ class _BookingScreenState extends State<BookingScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Los asientos marcados en rojo ya están ocupados.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: TosabusColors.grisMusgo,
-                  ),
+                const Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: [
+                    _LeyendaAsiento(
+                      label: 'Libre',
+                      color: TosabusColors.blanco,
+                      borderColor: TosabusColors.grisBorde,
+                    ),
+                    _LeyendaAsiento(
+                      label: 'Seleccionado',
+                      color: TosabusColors.dorado,
+                      borderColor: TosabusColors.verdeBosque,
+                    ),
+                    _LeyendaAsiento(
+                      label: 'Ocupado',
+                      color: TosabusColors.rojo,
+                      borderColor: TosabusColors.rojo,
+                      icon: Icons.lock,
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -166,77 +211,80 @@ class _BookingScreenState extends State<BookingScreen> {
                 ),
               ),
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 5,
-                childAspectRatio: 0.7,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-              ),
-              itemCount: totalSeats,
-              itemBuilder: (context, index) {
-                final seatNumber = index + 1;
-                final isOccupied = _isSeatOccupied(seatNumber);
-                final isSelected = _isSeatSelected(seatNumber);
-
-                return GestureDetector(
-                  onTap: isOccupied
-                      ? null
-                      : () {
-                          setState(() {
-                            _selectedSeat = seatNumber;
-                            _errorMessage = null;
-                          });
-                        },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: isOccupied
-                          ? TosabusColors.rojo
-                          : isSelected
-                              ? TosabusColors.dorado
-                              : TosabusColors.blanco,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isSelected
-                            ? TosabusColors.verdeBosque
-                            : TosabusColors.grisBorde,
-                        width: 2,
-                      ),
+            child: _loadingSeats
+                ? const Center(child: CircularProgressIndicator())
+                : GridView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 5,
+                      childAspectRatio: 0.7,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '$seatNumber',
-                          style: TextStyle(
+                    itemCount: widget.totalSeats,
+                    itemBuilder: (context, index) {
+                      final seatNumber = index + 1;
+                      final isOccupied = _isSeatOccupied(seatNumber);
+                      final isSelected = _isSeatSelected(seatNumber);
+
+                      return GestureDetector(
+                        onTap: isOccupied
+                            ? null
+                            : () {
+                                setState(() {
+                                  _selectedSeat = seatNumber;
+                                  _errorMessage = null;
+                                });
+                              },
+                        child: Container(
+                          decoration: BoxDecoration(
                             color: isOccupied
-                                ? TosabusColors.blanco
-                                : TosabusColors.carbonVerdoso,
-                            fontWeight: FontWeight.bold,
+                                ? TosabusColors.rojo
+                                : isSelected
+                                    ? TosabusColors.dorado
+                                    : TosabusColors.blanco,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isSelected
+                                  ? TosabusColors.verdeBosque
+                                  : TosabusColors.grisBorde,
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                '$seatNumber',
+                                style: TextStyle(
+                                  color: isOccupied
+                                      ? TosabusColors.blanco
+                                      : TosabusColors.carbonVerdoso,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              if (isOccupied)
+                                const Icon(
+                                  Icons.lock,
+                                  size: 16,
+                                  color: TosabusColors.blanco,
+                                ),
+                            ],
                           ),
                         ),
-                        if (isOccupied)
-                          const Icon(
-                            Icons.lock,
-                            size: 16,
-                            color: TosabusColors.blanco,
-                          ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
-          const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: ElevatedButton(
-              onPressed:
-                  (_selectedSeat == null || _isLoading) ? null : () => _reserveSeat(_selectedSeat!),
+              onPressed: (_selectedSeat == null || _isLoading)
+                  ? null
+                  : () => _reserveSeat(_selectedSeat!),
               style: ElevatedButton.styleFrom(
                 backgroundColor: TosabusColors.verdeTosaBus,
                 foregroundColor: TosabusColors.blanco,
@@ -259,6 +307,49 @@ class _BookingScreenState extends State<BookingScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LeyendaAsiento extends StatelessWidget {
+  const _LeyendaAsiento({
+    required this.label,
+    required this.color,
+    required this.borderColor,
+    this.icon,
+  });
+
+  final String label;
+  final Color color;
+  final Color borderColor;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: borderColor, width: 1.5),
+          ),
+          child: icon != null
+              ? Icon(icon, size: 12, color: TosabusColors.blanco)
+              : null,
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            color: TosabusColors.grisMusgo,
+          ),
+        ),
+      ],
     );
   }
 }
