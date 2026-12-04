@@ -30,4 +30,31 @@ class BookingService {
     final data = jsonDecode(res) as Map<String, dynamic>;
     return Ticket.fromJson(data);
   }
+
+  /// Lista el historial de boletos filtrando opcionalmente por pasajero, viaje o estado (T-19, RF-15).
+  Future<List<Ticket>> listTickets({
+    String? passengerId,
+    String? journeyId,
+    String? status,
+  }) async {
+    final params = <String, String>{};
+    if (passengerId != null && passengerId.isNotEmpty) {
+      params['pasajeroId'] = passengerId;
+    }
+    if (journeyId != null && journeyId.isNotEmpty) {
+      params['viajeId'] = journeyId;
+    }
+    if (status != null && status.isNotEmpty) {
+      params['estado'] = status;
+    }
+
+    final lista = await api.getList(
+      '/bookings',
+      queryParameters: params.isEmpty ? null : params,
+    );
+    return lista
+        .whereType<Map<String, dynamic>>()
+        .map(Ticket.fromJson)
+        .toList();
+  }
 }
