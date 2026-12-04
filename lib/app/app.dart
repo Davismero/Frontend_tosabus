@@ -1,0 +1,96 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme/tosabus_colors.dart';
+import '../core/theme/tosabus_theme.dart';
+import '../features/bookings/booking_screen.dart';
+import '../features/fares/fares_screen.dart';
+import '../features/routes/routes_screen.dart';
+import '../features/schedules/schedules_screen.dart';
+import '../features/trips/trips_search_screen.dart';
+
+/// Raíz de la aplicación TosaBus (T-02, T-09, T-14, T-15).
+class TosabusApp extends StatelessWidget {
+  const TosabusApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'TosaBus',
+      debugShowCheckedModeBanner: false,
+      theme: tosabusTheme(),
+      home: const TosabusHome(),
+    );
+  }
+}
+
+/// Página principal con pestañas unificadas de Rutas, Horarios, Tarifas,
+/// Búsqueda de Viajes y Reservas (T-09, T-14, T-15).
+class TosabusHome extends StatefulWidget {
+  const TosabusHome({super.key});
+
+  @override
+  State<TosabusHome> createState() => _TosabusHomeState();
+}
+
+class _TosabusHomeState extends State<TosabusHome> {
+  int _tabIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    const tabs = <BottomNavigationBarItem>[
+      BottomNavigationBarItem(icon: Icon(Icons.route), label: 'Rutas'),
+      BottomNavigationBarItem(icon: Icon(Icons.access_time), label: 'Horarios'),
+      BottomNavigationBarItem(icon: Icon(Icons.payments), label: 'Tarifas'),
+      BottomNavigationBarItem(
+        icon: Icon(Icons.directions_bus),
+        label: 'Viajes',
+      ),
+      BottomNavigationBarItem(
+        icon: Icon(Icons.confirmation_number),
+        label: 'Reservar',
+      ),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('TosaBus'), centerTitle: true),
+      body: _TabsBody(index: _tabIndex),
+      bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
+        items: tabs,
+        currentIndex: _tabIndex,
+        onTap: (index) => setState(() => _tabIndex = index),
+        selectedItemColor: TosabusColors.verdeTosaBus,
+        unselectedItemColor: TosabusColors.carbonVerdoso,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+      ),
+    );
+  }
+}
+
+class _TabsBody extends StatelessWidget {
+  final int index;
+
+  const _TabsBody({required this.index});
+
+  @override
+  Widget build(BuildContext context) {
+    switch (index) {
+      case 0:
+        return RoutesScreen();
+      case 1:
+        return SchedulesScreen();
+      case 2:
+        return FaresScreen();
+      case 3:
+        return const TripsSearchScreen();
+      case 4:
+        return const BookingScreen(
+          journeyId: 'viaje-demo-1',
+          passengerId: 'pasajero-demo-1',
+        );
+      default:
+        return RoutesScreen();
+    }
+  }
+}
