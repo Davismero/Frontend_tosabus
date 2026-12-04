@@ -407,34 +407,34 @@ class _DetallesBoleto extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Detalles del boleto',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: TosabusColors.carbonVerdoso,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _FilaDetalle(label: 'Estado', value: ticket.status.label),
-            if (ticket.createdAt != null)
-              _FilaDetalle(
-                label: 'Emitido',
-                value: _formatearFecha(ticket.createdAt!),
-              ),
-            if (ticket.usedAt != null)
-              _FilaDetalle(
-                label: 'Usado',
-                value: _formatearFecha(ticket.usedAt!),
-              ),
-            _FilaDetalle(label: 'Código', value: ticket.id),
-          ],
+      child: ExpansionTile(
+        leading: const Icon(
+          Icons.info_outline,
+          color: TosabusColors.azulCielo,
         ),
+        title: const Text(
+          'Detalles del boleto',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: TosabusColors.carbonVerdoso,
+          ),
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        children: [
+          _FilaDetalle(label: 'Estado', value: ticket.status.label),
+          if (ticket.createdAt != null)
+            _FilaDetalle(
+              label: 'Emitido',
+              value: _formatearFecha(ticket.createdAt!),
+            ),
+          if (ticket.usedAt != null)
+            _FilaDetalle(
+              label: 'Usado',
+              value: _formatearFecha(ticket.usedAt!),
+            ),
+          _FilaDetalle(label: 'Código', value: ticket.id),
+        ],
       ),
     );
   }
