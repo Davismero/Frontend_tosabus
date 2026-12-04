@@ -1,6 +1,8 @@
+import 'dart:convert';
+
 import 'package:tosabus_mobile/core/api/api_service.dart';
 
-/// Servicio para buscar viajes por origen, destino y fecha (T-14, RF-06).
+/// Servicio para buscar y operar viajes (T-14, T-22, RF-06, RF-23).
 class TripsService {
   final ApiService api;
   TripsService({ApiService? api}) : api = api ?? ApiService();
@@ -19,5 +21,17 @@ class TripsService {
         'fecha': fecha,
       },
     );
+  }
+
+  /// Inicia un viaje programado (T-22, RF-23).
+  Future<Map<String, dynamic>> startTrip(String tripId) async {
+    final res = await api.post('/trips/$tripId/iniciar', null);
+    return jsonDecode(res) as Map<String, dynamic>;
+  }
+
+  /// Finaliza un viaje en curso (T-22, RF-23).
+  Future<Map<String, dynamic>> finishTrip(String tripId) async {
+    final res = await api.post('/trips/$tripId/finalizar', null);
+    return jsonDecode(res) as Map<String, dynamic>;
   }
 }
