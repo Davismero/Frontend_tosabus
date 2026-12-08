@@ -1,14 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
-import 'package:tosabus_mobile/features/fares/fares_screen.dart';
+import 'package:tosabus_mobile/features/bookings/booking_screen.dart';
 import 'package:tosabus_mobile/features/routes/routes_service.dart';
-import 'package:tosabus_mobile/features/schedules/schedules_screen.dart';
+import 'package:tosabus_mobile/features/tracking/bus_map_screen.dart';
+import 'package:tosabus_mobile/features/trips/trips_search_screen.dart';
 
-/// Pantalla de rutas con acordeón desplegable para paradas, horarios y tarifas (T-09, RF-05).
+/// Pantalla de rutas con paradas, acceso directo al mapa GPS y reserva de asiento (T-09, RF-05).
 class RoutesScreen extends StatefulWidget {
-  const RoutesScreen({super.key, this.routesService});
+  const RoutesScreen({
+    super.key,
+    this.routesService,
+    this.passengerId = 'pasajero-demo-1',
+  });
 
   final RoutesService? routesService;
+  final String passengerId;
 
   @override
   State<RoutesScreen> createState() => _RoutesScreenState();
@@ -18,6 +24,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
   late final RoutesService _service;
   List<dynamic> _rutas = const [];
   final Map<String, List<dynamic>> _paradasPorRuta = {};
+  final Map<String, String> _viajePorRuta = {};
   final Set<String> _cargandoParadas = {};
   bool _cargando = true;
 
@@ -32,6 +39,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
     setState(() => _cargando = true);
     try {
       final lista = await _service.list();
+      await _cargarViajesPorRuta();
       if (!mounted) return;
       setState(() {
         _rutas = lista;
@@ -43,6 +51,24 @@ class _RoutesScreenState extends State<RoutesScreen> {
         _rutas = const [];
         _cargando = false;
       });
+    }
+  }
+
+  Future<void> _cargarViajesPorRuta() async {
+    try {
+      final viajes = await _service.api.getList('/trips');
+      for (final item in viajes) {
+        if (item is! Map) continue;
+        final rutaId = (item['rutaId'] ?? item['ruta_id'])?.toString() ?? '';
+        final viajeId = item['id']?.toString() ?? '';
+        final estado = item['estado']?.toString() ?? '';
+        if (rutaId.isEmpty || viajeId.isEmpty) continue;
+        if (!_viajePorRuta.containsKey(rutaId) || estado == 'en_curso') {
+          _viajePorRuta[rutaId] = viajeId;
+        }
+      }
+    } catch (_) {
+      // En pruebas unitarias o sin viajes cargados usa el respaldo.
     }
   }
 
@@ -154,36 +180,43 @@ class _RoutesScreenState extends State<RoutesScreen> {
                           onPressed: id.isEmpty
                               ? null
                               : () {
+                                  final viajeId = _viajePorRuta[id] ??
+                                      '66666666-6666-4666-8666-666666666002';
                                   Navigator.of(context).push(
                                     MaterialPageRoute<void>(
-                                      builder: (_) => SchedulesScreen(
-                                        rutaId: id,
-                                        nombreRuta: nombre,
+                                      builder: (_) => BusMapScreen(
+                                        tripId: viajeId,
+                                        routeId: id,
                                       ),
                                     ),
                                   );
                                 },
-                          icon: const Icon(Icons.access_time, size: 18),
-                          label: const Text('Horarios'),
+                          icon: const Icon(Icons.gps_fixed, size: 18),
+                          label: const Text('Ver mapa (GPS)'),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: ElevatedButton.icon(
                           onPressed: id.isEmpty
                               ? null
                               : () {
+                                  final viajeId = _viajePorRuta[id];
                                   Navigator.of(context).push(
                                     MaterialPageRoute<void>(
-                                      builder: (_) => FaresScreen(
-                                        rutaId: id,
-                                        nombreRuta: nombre,
-                                      ),
+                                      builder: (_) => viajeId != null
+                                          ? BookingScreen(
+                                              journeyId: viajeId,
+                                              passengerId: widget.passengerId,
+                                            )
+                                          : TripsSearchScreen(
+                                              passengerId: widget.passengerId,
+                                            ),
                                     ),
                                   );
                                 },
-                          icon: const Icon(Icons.payments, size: 18),
-                          label: const Text('Tarifas'),
+                          icon: const Icon(Icons.event_seat, size: 18),
+                          label: const Text('Reservar asiento'),
                         ),
                       ),
                     ],

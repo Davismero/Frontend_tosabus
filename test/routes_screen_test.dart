@@ -55,7 +55,7 @@ void main() {
 
     expect(find.text('Terminal Tosagua'), findsOneWidget);
     expect(find.text('Parque Central Chone'), findsOneWidget);
-    expect(find.text('Horarios'), findsOneWidget);
-    expect(find.text('Tarifas'), findsOneWidget);
+    expect(find.text('Ver mapa (GPS)'), findsOneWidget);
+    expect(find.text('Reservar asiento'), findsOneWidget);
   });
 }

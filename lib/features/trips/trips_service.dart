@@ -34,4 +34,10 @@ class TripsService {
     final res = await api.post('/trips/$tripId/finalizar', null);
     return jsonDecode(res) as Map<String, dynamic>;
   }
+
+  /// Reinicia un viaje completado para volver a realizar el recorrido.
+  Future<Map<String, dynamic>> restartTrip(String tripId) async {
+    final res = await api.post('/trips/$tripId/reiniciar', null);
+    return jsonDecode(res) as Map<String, dynamic>;
+  }
 }

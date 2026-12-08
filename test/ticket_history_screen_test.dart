@@ -27,7 +27,7 @@ class _HistoryMockClient extends http.BaseClient {
         'pasajeroId': 'pas-1',
         'numeroAsiento': 8,
         'estado': 'usado',
-        'creadoEn': '2026-11-20T10:00:00.000Z',
+        'creadoEn': '2026-12-05T10:00:00.000Z',
       },
       {
         'id': 'bol-3',
@@ -35,7 +35,7 @@ class _HistoryMockClient extends http.BaseClient {
         'pasajeroId': 'pas-1',
         'numeroAsiento': 11,
         'estado': 'cancelado',
-        'creadoEn': '2026-11-18T10:00:00.000Z',
+        'creadoEn': '2026-12-06T10:00:00.000Z',
       },
     ]);
     return http.StreamedResponse(

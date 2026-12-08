@@ -31,6 +31,7 @@ class _ValidateQrScreenState extends State<ValidateQrScreen> {
   _QrResultadoTipo? _tipoResultado;
   String? _mensajeResultado;
   Ticket? _boletoValidado;
+  String? _ultimoAutoQr;
 
   @override
   void initState() {
@@ -45,6 +46,18 @@ class _ValidateQrScreenState extends State<ValidateQrScreen> {
     _qrController.dispose();
     _viajeController.dispose();
     super.dispose();
+  }
+
+  static final RegExp _patronQr = RegExp(r'^TSB-[A-Za-z0-9]{8}-[A-Za-z0-9]{8}$');
+
+  void _alCambiarQr(String valor) {
+    final limpio = valor.trim();
+    if (!_validando &&
+        _ultimoAutoQr != limpio &&
+        _patronQr.hasMatch(limpio)) {
+      _ultimoAutoQr = limpio;
+      _validar();
+    }
   }
 
   Future<void> _validar() async {
@@ -121,14 +134,17 @@ class _ValidateQrScreenState extends State<ValidateQrScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Ingresa o escanea el código QR del pasajero para verificar si el boleto es válido, ya fue usado o es inválido.',
+              'El pasajero acerca su teléfono con el código QR al lector del bus; se valida automáticamente al detectarlo.',
               style: TextStyle(color: TosabusColors.grisMusgo),
             ),
             const SizedBox(height: 20),
             TextField(
               controller: _qrController,
+              autofocus: true,
+              onChanged: _alCambiarQr,
+              onSubmitted: (_) => _validar(),
               decoration: const InputDecoration(
-                labelText: 'Código QR',
+                labelText: 'Código QR (escaneo automático)',
                 hintText: 'TSB-ABCD1234-EFGH5678',
                 prefixIcon: Icon(Icons.qr_code_scanner),
               ),

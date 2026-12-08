@@ -5,6 +5,8 @@ import '../config/app_config.dart';
 
 /// Cliente HTTP base de la app móvil (T-09, T-14, T-15).
 class ApiService {
+  static String? defaultBearerToken;
+
   final http.Client client;
   final String? bearerToken;
 
@@ -21,8 +23,9 @@ class ApiService {
 
   Map<String, String> _mergeHeaders(Map<String, String>? headers) {
     final merged = <String, String>{...?headers};
-    if (bearerToken != null && bearerToken!.isNotEmpty) {
-      merged.putIfAbsent('Authorization', () => 'Bearer $bearerToken');
+    final token = bearerToken ?? defaultBearerToken;
+    if (token != null && token.isNotEmpty) {
+      merged.putIfAbsent('Authorization', () => 'Bearer $token');
     }
     return merged;
   }
@@ -42,6 +45,9 @@ class ApiService {
         headers: effectiveHeaders,
         body: body == null ? null : jsonEncode(body),
       );
+    }
+    if (method.toUpperCase() == 'DELETE') {
+      return client.delete(url, headers: effectiveHeaders);
     }
     return client.get(url, headers: effectiveHeaders);
   }
@@ -93,6 +99,17 @@ class ApiService {
     );
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return res.body;
+    }
+    throw Exception('Error ${res.statusCode}: ${res.body}');
+  }
+
+  Future<void> delete(
+    String path, {
+    Map<String, String>? headers,
+  }) async {
+    final res = await _request(path, method: 'DELETE', headers: headers);
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return;
     }
     throw Exception('Error ${res.statusCode}: ${res.body}');
   }

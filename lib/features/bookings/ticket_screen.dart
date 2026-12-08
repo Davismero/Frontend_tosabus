@@ -4,6 +4,7 @@ import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
 import 'package:tosabus_mobile/features/bookings/booking_service.dart';
 import 'package:tosabus_mobile/features/bookings/ticket.dart';
 import 'package:tosabus_mobile/features/payments/payment_screen.dart';
+import 'package:tosabus_mobile/features/tracking/bus_map_screen.dart';
 
 /// Muestra el boleto digital del pasajero con su código QR (T-17, T-18, RF-13, RF-14).
 ///
@@ -27,12 +28,66 @@ class _TicketScreenState extends State<TicketScreen> {
   late Ticket _ticket;
   late final BookingService _bookingService;
   bool _cancelando = false;
+  String? _rutaId;
+  String? _nombreRuta;
+  String? _duracionEstimada;
 
   @override
   void initState() {
     super.initState();
     _ticket = widget.ticket;
     _bookingService = widget.bookingService ?? BookingService();
+    _cargarInfoViaje();
+  }
+
+  Future<void> _cargarInfoViaje() async {
+    try {
+      final viajes = await _bookingService.api.getList('/trips');
+      Map<String, dynamic>? viajeEncontrado;
+      for (final item in viajes) {
+        if (item is Map && item['id']?.toString() == _ticket.journeyId) {
+          viajeEncontrado = Map<String, dynamic>.from(item);
+          break;
+        }
+      }
+      if (viajeEncontrado == null || !mounted) return;
+
+      final rutaId =
+          (viajeEncontrado['rutaId'] ?? viajeEncontrado['ruta_id'])?.toString();
+      String? nombreRuta;
+      if (rutaId != null && rutaId.isNotEmpty) {
+        final rutas = await _bookingService.api.getList('/routes');
+        for (final r in rutas) {
+          if (r is Map && r['id']?.toString() == rutaId) {
+            nombreRuta = r['nombre']?.toString();
+            break;
+          }
+        }
+      }
+
+      String? duracion;
+      final salida = DateTime.tryParse(
+        viajeEncontrado['fechaHoraSalida']?.toString() ?? '',
+      );
+      final llegada = DateTime.tryParse(
+        viajeEncontrado['fechaHoraLlegada']?.toString() ?? '',
+      );
+      if (salida != null && llegada != null && llegada.isAfter(salida)) {
+        final mins = llegada.difference(salida).inMinutes;
+        final horas = mins ~/ 60;
+        final resto = mins % 60;
+        duracion = horas > 0 ? '$horas h $resto min' : '$resto min';
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _rutaId = rutaId;
+        _nombreRuta = nombreRuta;
+        _duracionEstimada = duracion;
+      });
+    } catch (_) {
+      // Mantiene la vista del boleto funcional en pruebas sin red.
+    }
   }
 
   Future<void> _confirmarCancelacion() async {
@@ -114,6 +169,75 @@ class _TicketScreenState extends State<TicketScreen> {
               _SeccionQr(ticket: _ticket),
               const SizedBox(height: 24),
               _DetallesBoleto(ticket: _ticket),
+              if (_rutaId != null && _rutaId!.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: TosabusColors.grisBorde),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _nombreRuta ?? 'Viaje seleccionado',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: TosabusColors.carbonVerdoso,
+                          ),
+                        ),
+                        if (_duracionEstimada != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.schedule,
+                                size: 16,
+                                color: TosabusColors.azulCielo,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Tiempo estimado: $_duracionEstimada',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: TosabusColors.grisMusgo,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => BusMapScreen(
+                                  tripId: _ticket.journeyId,
+                                  routeId: _rutaId!,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.map, size: 18),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Ver recorrido en el mapa (Salida → Llegada)',
+                              maxLines: 1,
+                              style: TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               if (_ticket.status == TicketStatus.reservado) ...[
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
