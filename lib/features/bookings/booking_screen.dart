@@ -3,6 +3,7 @@ import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
 import 'package:tosabus_mobile/features/bookings/booking_service.dart';
 import 'package:tosabus_mobile/features/bookings/ticket.dart';
 import 'package:tosabus_mobile/features/bookings/ticket_screen.dart';
+import 'package:tosabus_mobile/features/payments/payment_screen.dart';
 
 /// Pantalla de reserva de asiento con bloqueo y sin duplicados
 /// (T-15, T-17, T-21, RF-10, RF-11, RF-13).
@@ -64,7 +65,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
   bool _isSeatSelected(int seat) => _selectedSeat == seat;
 
-  Future<void> _reserveSeat(int seatNumber) async {
+  Future<void> _reserveSeat(int seatNumber, {bool irAPagar = false}) async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -86,6 +87,16 @@ class _BookingScreenState extends State<BookingScreen> {
         _selectedSeat = null;
         _isLoading = false;
       });
+
+      if (irAPagar) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PaymentScreen(ticket: ticket),
+          ),
+        );
+        await _loadOccupiedSeats();
+        return;
+      }
 
       await _mostrarConfirmacion(ticket);
     } catch (_) {
@@ -281,28 +292,51 @@ class _BookingScreenState extends State<BookingScreen> {
           ),
           Padding(
             padding: const EdgeInsets.all(16.0),
-            child: ElevatedButton(
-              onPressed: (_selectedSeat == null || _isLoading)
-                  ? null
-                  : () => _reserveSeat(_selectedSeat!),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: TosabusColors.verdeTosaBus,
-                foregroundColor: TosabusColors.blanco,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: TosabusColors.blanco,
+            child: Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: (_selectedSeat == null || _isLoading)
+                        ? null
+                        : () => _reserveSeat(_selectedSeat!, irAPagar: false),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: TosabusColors.dorado,
+                      foregroundColor: TosabusColors.carbonVerdoso,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    )
-                  : const Text('Reservar Asiento'),
+                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: TosabusColors.carbonVerdoso,
+                            ),
+                          )
+                        : const Text('Reservar Asiento'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: (_selectedSeat == null || _isLoading)
+                        ? null
+                        : () => _reserveSeat(_selectedSeat!, irAPagar: true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: TosabusColors.verdeTosaBus,
+                      foregroundColor: TosabusColors.blanco,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text('Comprar Asiento'),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -158,6 +158,16 @@ class _BusMapScreenState extends State<BusMapScreen> {
     return puntos;
   }
 
+  bool get _haLlegadoADestino {
+    final etaMin = (_etaActual?['minutosEstimados'] as num?)?.toInt();
+    if (etaMin == 0) return true;
+    final pos = _posicionBus;
+    final puntos = _puntosRuta;
+    if (pos == null || puntos.isEmpty) return false;
+    final metros = const Distance().as(LengthUnit.Meter, pos, puntos.last);
+    return metros <= 250;
+  }
+
   @override
   Widget build(BuildContext context) {
     final puntos = _puntosRuta;
@@ -213,6 +223,41 @@ class _BusMapScreenState extends State<BusMapScreen> {
               ],
             ),
           ),
+          if (_haLlegadoADestino)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              color: TosabusColors.verdeExito,
+              child: const Row(
+                children: [
+                  Icon(Icons.check_circle, color: TosabusColors.blanco, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '¡El bus ya llegó a su destino!',
+                      style: TextStyle(
+                        color: TosabusColors.blanco,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_paradas.length >= 2)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: TosabusColors.cremaVerdoso,
+              child: Text(
+                'Salida: ${_paradas.first['nombre'] ?? 'Origen'}  →  Llegada: ${_paradas.last['nombre'] ?? 'Destino'}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: TosabusColors.carbonVerdoso,
+                ),
+              ),
+            ),
           if (_paradas.isNotEmpty) _buildPanelEta(),
           Expanded(
             child: _cargando

@@ -45,6 +45,11 @@ class BookingService {
     return Ticket.fromJson(data);
   }
 
+  /// Elimina del historial un boleto ya cancelado, usado o expirado.
+  Future<void> deleteTicket(String bookingId) async {
+    await api.delete('/bookings/$bookingId');
+  }
+
   /// Lista el historial de boletos filtrando opcionalmente por pasajero, viaje o estado (T-19, RF-15).
   Future<List<Ticket>> listTickets({
     String? passengerId,

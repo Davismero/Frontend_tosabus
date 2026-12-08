@@ -5,10 +5,22 @@ class FaresService {
   FaresService({ApiService? api}) : api = api ?? ApiService();
 
   Future<List<dynamic>> list({required String rutaId}) async {
-    return await api.getList('/fares', headers: {'rutaId': rutaId});
+    return await api.getList(
+      '/fares',
+      queryParameters: {'rutaId': rutaId},
+    );
   }
 
   Future<List<dynamic>> precioTramo({required String rutaId, required String origenId, required String destinoId, required String fecha}) async {
-    return await api.getList('/fares/tramo', headers: {'rutaId': rutaId, 'origenId': origenId, 'destinoId': destinoId, 'fecha': fecha});
+    final mapa = await api.getMap(
+      '/fares/tramo',
+      queryParameters: {
+        'rutaId': rutaId,
+        'origenId': origenId,
+        'destinoId': destinoId,
+        'fecha': fecha,
+      },
+    );
+    return [mapa];
   }
 }

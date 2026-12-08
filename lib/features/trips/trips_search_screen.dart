@@ -8,11 +8,13 @@ import 'package:tosabus_mobile/features/trips/trips_service.dart';
 class TripsSearchScreen extends StatefulWidget {
   final TripsService? tripsService;
   final RoutesService? routesService;
+  final String passengerId;
 
   const TripsSearchScreen({
     super.key,
     this.tripsService,
     this.routesService,
+    this.passengerId = 'pasajero-demo-1',
   });
 
   @override
@@ -309,7 +311,7 @@ class _TripsSearchScreenState extends State<TripsSearchScreen> {
                                 MaterialPageRoute<void>(
                                   builder: (_) => BookingScreen(
                                     journeyId: viajeId,
-                                    passengerId: 'pasajero-demo-1',
+                                    passengerId: widget.passengerId,
                                   ),
                                 ),
                               );

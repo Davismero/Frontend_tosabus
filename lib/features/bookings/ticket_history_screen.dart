@@ -30,6 +30,8 @@ class TicketHistoryScreen extends StatefulWidget {
 }
 
 class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
+  static const int _diasRetencionHistorial = 15;
+
   late final BookingService _service;
   List<Ticket> _boletos = const [];
   TicketHistoryFilter _filtro = TicketHistoryFilter.todos;
@@ -43,6 +45,13 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
     _cargarHistorial();
   }
 
+  int _diasRestantes(Ticket boleto) {
+    final ref = boleto.usedAt ?? boleto.createdAt;
+    if (ref == null) return _diasRetencionHistorial;
+    final transcurridos = DateTime.now().difference(ref).inDays;
+    return (_diasRetencionHistorial - transcurridos).clamp(0, _diasRetencionHistorial);
+  }
+
   Future<void> _cargarHistorial() async {
     setState(() {
       _cargando = true;
@@ -51,9 +60,20 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
 
     try {
       final lista = await _service.listTickets(passengerId: widget.passengerId);
+      final vigentes = <Ticket>[];
+      for (final b in lista) {
+        if (b.isPast && _diasRestantes(b) <= 0) {
+          // Limpia automáticamente boletos inactivos con más de 15 días.
+          try {
+            await _service.deleteTicket(b.id);
+          } catch (_) {}
+          continue;
+        }
+        vigentes.add(b);
+      }
       if (!mounted) return;
       setState(() {
-        _boletos = lista;
+        _boletos = vigentes;
         _cargando = false;
       });
     } catch (_) {
@@ -62,6 +82,55 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
         _error = 'No se pudo cargar el historial de boletos.';
         _cargando = false;
       });
+    }
+  }
+
+  Future<void> _confirmarEliminar(Ticket boleto) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar del historial'),
+        content: Text(
+          '¿Deseas eliminar el boleto del asiento ${boleto.seatNumber} de tu historial?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: TosabusColors.rojo,
+              foregroundColor: TosabusColors.blanco,
+            ),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+
+    try {
+      await _service.deleteTicket(boleto.id);
+      if (!mounted) return;
+      setState(() {
+        _boletos = _boletos.where((b) => b.id != boleto.id).toList();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Boleto eliminado del historial'),
+          backgroundColor: TosabusColors.verdeExito,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo eliminar el boleto.'),
+          backgroundColor: TosabusColors.rojo,
+        ),
+      );
     }
   }
 
@@ -159,6 +228,8 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
                               itemBuilder: (context, index) {
                                 final boleto = filtrados[index];
                                 final (color, icon) = _estiloEstado(boleto.status);
+                                final esInactivo = boleto.isPast;
+                                final diasRestantes = _diasRestantes(boleto);
                                 return Card(
                                   margin: const EdgeInsets.only(bottom: 12),
                                   child: ListTile(
@@ -171,12 +242,29 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
                                       ),
                                     ),
                                     subtitle: Text(
-                                      '${boleto.status.label} • Viaje ${boleto.journeyId}',
+                                      esInactivo
+                                          ? '${boleto.status.label} • Se elimina en $diasRestantes días'
+                                          : '${boleto.status.label} • Viaje ${boleto.journeyId}',
                                       style: const TextStyle(
                                         color: TosabusColors.grisMusgo,
                                       ),
                                     ),
-                                    trailing: const Icon(Icons.chevron_right),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (esInactivo)
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                              color: TosabusColors.rojo,
+                                            ),
+                                            tooltip: 'Eliminar del historial',
+                                            onPressed: () =>
+                                                _confirmarEliminar(boleto),
+                                          ),
+                                        const Icon(Icons.chevron_right),
+                                      ],
+                                    ),
                                     onTap: () async {
                                       await Navigator.of(context).push(
                                         MaterialPageRoute<void>(

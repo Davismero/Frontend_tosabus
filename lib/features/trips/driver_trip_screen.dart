@@ -1,24 +1,37 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
+import 'package:tosabus_mobile/features/tracking/bus_map_screen.dart';
 import 'package:tosabus_mobile/features/tracking/tracking_service.dart';
 import 'package:tosabus_mobile/features/trips/trips_service.dart';
 
-/// Pantalla de control de viaje del conductor (T-22, T-23, RF-23, RF-24, RF-28).
+/// Pantalla de control de viaje del conductor (T-22, T-23, RF-23, RF-24).
 /// Al iniciar, el viaje pasa a `en_curso`; el envío de ubicación requiere
 /// consentimiento explícito del conductor y se detiene al finalizar el viaje.
 class DriverTripScreen extends StatefulWidget {
   const DriverTripScreen({
     super.key,
     required this.tripId,
+    this.returnTripId,
+    this.routeId,
+    this.origen,
+    this.destino,
+    this.initialIsReturn = false,
     this.driverId = 'conductor-demo-1',
     this.initialStatus = 'programado',
+    this.routeName,
     this.tripsService,
     this.trackingService,
   });
 
   final String tripId;
+  final String? returnTripId;
+  final String? routeId;
+  final String? origen;
+  final String? destino;
+  final bool initialIsReturn;
   final String driverId;
   final String initialStatus;
+  final String? routeName;
   final TripsService? tripsService;
   final TrackingService? trackingService;
 
@@ -29,7 +42,14 @@ class DriverTripScreen extends StatefulWidget {
 class _DriverTripScreenState extends State<DriverTripScreen> {
   late final TripsService _service;
   late final TrackingService _trackingService;
-  late String _estado;
+  late String _idaTripId;
+  String? _regresoTripId;
+  late String _routeId;
+  String _origen = 'Tosagua';
+  String _destino = 'Destino';
+  bool _esRegreso = false;
+  late String _estadoIda;
+  String _estadoRegreso = 'programado';
   bool _cargando = false;
   bool _consentimientoUbicacion = false;
   bool _enviandoUbicacion = false;
@@ -41,7 +61,121 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     super.initState();
     _service = widget.tripsService ?? TripsService();
     _trackingService = widget.trackingService ?? TrackingService();
-    _estado = widget.initialStatus;
+    _idaTripId = widget.tripId;
+    _regresoTripId = widget.returnTripId;
+    _routeId = widget.routeId ?? '22222222-2222-4222-8222-222222222001';
+    if (widget.origen != null && widget.origen!.isNotEmpty) {
+      _origen = widget.origen!;
+    }
+    if (widget.destino != null && widget.destino!.isNotEmpty) {
+      _destino = widget.destino!;
+    }
+    _esRegreso = widget.initialIsReturn;
+    _estadoIda = widget.initialStatus;
+    if (widget.tripsService == null) {
+      _cargarContextoViaje();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DriverTripScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tripId != widget.tripId ||
+        oldWidget.returnTripId != widget.returnTripId ||
+        oldWidget.routeId != widget.routeId ||
+        oldWidget.initialIsReturn != widget.initialIsReturn) {
+      setState(() {
+        _idaTripId = widget.tripId;
+        _regresoTripId = widget.returnTripId;
+        if (widget.routeId != null) _routeId = widget.routeId!;
+        if (widget.origen != null && widget.origen!.isNotEmpty) {
+          _origen = widget.origen!;
+        }
+        if (widget.destino != null && widget.destino!.isNotEmpty) {
+          _destino = widget.destino!;
+        }
+        _esRegreso = widget.initialIsReturn;
+        if (oldWidget.tripId != widget.tripId) {
+          _estadoIda = widget.initialStatus;
+        }
+        _error = null;
+      });
+      if (widget.tripsService == null) {
+        _cargarContextoViaje();
+      }
+    }
+  }
+
+  String get _tripIdActual =>
+      (_esRegreso && _regresoTripId != null) ? _regresoTripId! : _idaTripId;
+
+  String get _estado => _esRegreso ? _estadoRegreso : _estadoIda;
+
+  set _estado(String valor) {
+    if (_esRegreso) {
+      _estadoRegreso = valor;
+    } else {
+      _estadoIda = valor;
+    }
+  }
+
+  String get _etiquetaRecorridoActual =>
+      _esRegreso ? '$_destino → $_origen (Regreso)' : '$_origen → $_destino (Ida)';
+
+  Future<void> _cargarContextoViaje() async {
+    try {
+      final viajes = await _service.api.getList('/trips');
+      Map<String, dynamic>? actual;
+      for (final item in viajes) {
+        if (item is Map && item['id']?.toString() == _idaTripId) {
+          actual = Map<String, dynamic>.from(item);
+          break;
+        }
+      }
+      if (actual == null) return;
+
+      final rutaId =
+          (actual['rutaId'] ?? actual['ruta_id'])?.toString() ?? _routeId;
+      final estadoActual = actual['estado']?.toString() ?? _estadoIda;
+
+      String? regresoId;
+      String? estadoRegreso;
+      for (final item in viajes) {
+        if (item is! Map) continue;
+        final vRuta = (item['rutaId'] ?? item['ruta_id'])?.toString();
+        final vId = item['id']?.toString();
+        if (vRuta == rutaId && vId != null && vId != _idaTripId) {
+          regresoId = vId;
+          estadoRegreso = item['estado']?.toString() ?? 'programado';
+          break;
+        }
+      }
+
+      String orig = _origen;
+      String dest = _destino;
+      final rutas = await _service.api.getList('/routes');
+      for (final r in rutas) {
+        if (r is Map && r['id']?.toString() == rutaId) {
+          orig = r['origen']?.toString() ?? orig;
+          dest = r['destino']?.toString() ?? dest;
+          break;
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _routeId = rutaId;
+        _estadoIda = estadoActual;
+        if (regresoId != null) {
+          _regresoTripId ??= regresoId;
+          _estadoRegreso = estadoRegreso ?? _estadoRegreso;
+        }
+        _origen = orig;
+        _destino = dest;
+      });
+    } catch (_) {
+      // Mantiene valores iniciales en pruebas sin red.
+    }
   }
 
   bool get _gpsActivo => _estado == 'en_curso' && _consentimientoUbicacion;
@@ -52,17 +186,20 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
       _error = null;
     });
     try {
-      final res = await _service.startTrip(widget.tripId);
+      final res = await _service.startTrip(_tripIdActual);
       if (!mounted) return;
       setState(() {
         _estado = (res['estado'] as String?) ?? 'en_curso';
         _cargando = false;
       });
     } catch (_) {
+      await _cargarContextoViaje();
       if (!mounted) return;
       setState(() {
         _cargando = false;
-        _error = 'No se pudo iniciar el viaje.';
+        if (_estado == 'programado') {
+          _error = 'No se pudo iniciar el viaje.';
+        }
       });
     }
   }
@@ -73,17 +210,41 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
       _error = null;
     });
     try {
-      final res = await _service.finishTrip(widget.tripId);
+      final res = await _service.finishTrip(_tripIdActual);
       if (!mounted) return;
       setState(() {
         _estado = (res['estado'] as String?) ?? 'completado';
         _cargando = false;
       });
     } catch (_) {
+      await _cargarContextoViaje();
       if (!mounted) return;
       setState(() {
         _cargando = false;
-        _error = 'No se pudo finalizar el viaje.';
+        if (_estado == 'en_curso') {
+          _error = 'No se pudo finalizar el viaje.';
+        }
+      });
+    }
+  }
+
+  Future<void> _reiniciarViaje() async {
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+    try {
+      final res = await _service.restartTrip(_tripIdActual);
+      if (!mounted) return;
+      setState(() {
+        _estado = (res['estado'] as String?) ?? 'programado';
+        _cargando = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _cargando = false;
+        _error = 'No se pudo reiniciar el viaje.';
       });
     }
   }
@@ -96,7 +257,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     });
     try {
       await _trackingService.sendLocation(
-        tripId: widget.tripId,
+        tripId: _tripIdActual,
         driverId: widget.driverId,
         latitude: -0.7856,
         longitude: -80.2367,
@@ -180,6 +341,53 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            if (_regresoTripId != null) ...[
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Tramo del recorrido',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: TosabusColors.carbonVerdoso,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ChoiceChip(
+                              label: Text('Ida: $_origen → $_destino'),
+                              selected: !_esRegreso,
+                              onSelected: (_) => setState(() {
+                                _esRegreso = false;
+                                _error = null;
+                              }),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ChoiceChip(
+                              label: Text('Regreso: $_destino → $_origen'),
+                              selected: _esRegreso,
+                              onSelected: (_) => setState(() {
+                                _esRegreso = true;
+                                _error = null;
+                              }),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             Card(
               margin: EdgeInsets.zero,
               child: SwitchListTile(
@@ -190,7 +398,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: const Text(
-                  'Solo se comparte mientras el viaje esté en curso (RF-28).',
+                  'Solo se comparte mientras el viaje esté en curso.',
                 ),
                 onChanged: _estado == 'completado' || _estado == 'cancelado'
                     ? null
@@ -210,7 +418,15 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 children: [
                   ListTile(
                     title: const Text('ID del viaje'),
-                    subtitle: Text(widget.tripId),
+                    subtitle: Text(_tripIdActual),
+                  ),
+                  ListTile(
+                    title: const Text('Recorrido'),
+                    subtitle: Text(
+                      widget.routeName?.isNotEmpty == true
+                          ? widget.routeName!
+                          : _etiquetaRecorridoActual,
+                    ),
                   ),
                 ],
               ),
@@ -235,7 +451,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
             if (_estado == 'programado')
               ElevatedButton.icon(
                 onPressed: _cargando ? null : _iniciarViaje,
@@ -254,7 +470,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                       : 'Enviar ubicación ahora',
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               ElevatedButton.icon(
                 onPressed: _cargando ? null : _finalizarViaje,
                 style: ElevatedButton.styleFrom(
@@ -263,6 +479,71 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 ),
                 icon: const Icon(Icons.stop),
                 label: Text(_cargando ? 'Finalizando...' : 'Finalizar viaje'),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                margin: EdgeInsets.zero,
+                color: TosabusColors.cremaVerdoso,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.navigation,
+                            color: TosabusColors.verdeTosaBus,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'En ruta: $_etiquetaRecorridoActual',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: TosabusColors.carbonVerdoso,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => BusMapScreen(
+                                tripId: _tripIdActual,
+                                routeId: _routeId,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.map),
+                        label: const Text('Ver mapa del recorrido'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ] else if (_estado == 'completado') ...[
+              if (!_esRegreso && _regresoTripId != null) ...[
+                ElevatedButton.icon(
+                  onPressed: () => setState(() {
+                    _esRegreso = true;
+                    _error = null;
+                  }),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: Text('Iniciar viaje de regreso ($_destino → $_origen)'),
+                ),
+                const SizedBox(height: 10),
+              ],
+              OutlinedButton.icon(
+                onPressed: _cargando ? null : _reiniciarViaje,
+                icon: const Icon(Icons.replay),
+                label: Text(
+                  _cargando ? 'Reiniciando...' : 'Volver a hacer este viaje',
+                ),
               ),
             ],
           ],
