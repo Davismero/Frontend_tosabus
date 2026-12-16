@@ -72,16 +72,35 @@ ThemeData tosabusTheme({Brightness brightness = Brightness.light}) {
         foregroundColor: TosabusColors.blanco,
         disabledBackgroundColor: TosabusColors.grisBorde,
         disabledForegroundColor: TosabusColors.grisMusgo,
+        elevation: 0,
+        minimumSize: const Size(0, 48),
         padding: EdgeInsets.symmetric(
           horizontal: _espaciado * 3,
-          vertical: _espaciado * 2,
+          vertical: _espaciado * 1.75,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(_radio),
-        ),
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(
           fontFamily: 'Inter',
-          fontWeight: FontWeight.w500,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: TosabusColors.blanco,
+        foregroundColor: TosabusColors.verdeTosaBus,
+        side: const BorderSide(color: TosabusColors.verdeTosaBus, width: 1.5),
+        minimumSize: const Size(0, 46),
+        padding: EdgeInsets.symmetric(
+          horizontal: _espaciado * 2.5,
+          vertical: _espaciado * 1.5,
+        ),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
         ),
       ),
     ),
@@ -94,10 +113,10 @@ ThemeData tosabusTheme({Brightness brightness = Brightness.light}) {
     cardTheme: CardThemeData(
       color: TosabusColors.blanco,
       surfaceTintColor: TosabusColors.blanco,
-      elevation: 1,
+      elevation: 0,
       margin: EdgeInsets.all(_espaciado * 2),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(_radio),
+        borderRadius: BorderRadius.circular(16),
         side: borde,
       ),
     ),

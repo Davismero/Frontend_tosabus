@@ -75,13 +75,13 @@ void main() {
     await tester.tap(find.text('Ingresar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('TosaBus · Pasajero'), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
 
-    expect(find.text('Viajes'), findsOneWidget);
+    expect(find.text('Mis viajes'), findsWidgets);
     expect(find.text('Reservar'), findsNothing);
-    expect(find.text('Boletos'), findsOneWidget);
+    expect(find.text('Boletos'), findsWidgets);
     expect(find.text('Validar QR'), findsNothing);
     expect(find.text('Mi viaje'), findsNothing);
     expect(ApiService.defaultBearerToken, 'jwt-demo-token');
@@ -101,17 +101,14 @@ void main() {
     await tester.tap(find.text('Ingresar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('TosaBus · Conductor'), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
 
-    expect(find.text('Mi viaje'), findsOneWidget);
-    expect(find.text('Validar QR'), findsOneWidget);
+    expect(find.text('Mi viaje'), findsWidgets);
+    expect(find.text('Validar QR'), findsWidgets);
     expect(find.text('Reservar'), findsNothing);
-    await tester.tapAt(const Offset(750, 300));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Cerrar sesión'));
+    await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
 
     expect(find.text('Iniciar sesión'), findsOneWidget);
@@ -132,9 +129,41 @@ void main() {
     await tester.tap(find.text('Ingresar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('TosaBus · Pasajero'), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Cerrar sesión'));
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(ApiService.defaultBearerToken, isNull);
+  });
+
+  testWidgets('Conductor puede cerrar sesión desde Perfil y vuelve al login', (
+    WidgetTester tester,
+  ) async {
+    final authService = AuthService(
+      api: ApiService(client: _AuthMockHttpClient()),
+    );
+
+    await tester.pumpWidget(TosabusApp(authService: authService));
+
+    await tester.tap(find.text('Demo Conductor'));
+    await tester.pump();
+    await tester.tap(find.text('Ingresar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Cerrar sesión'));
+    await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
 
     expect(find.text('Iniciar sesión'), findsOneWidget);

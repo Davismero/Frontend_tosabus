@@ -15,10 +15,12 @@ class TicketScreen extends StatefulWidget {
     super.key,
     required this.ticket,
     this.bookingService,
+    this.mostrarSeguimiento = true,
   });
 
   final Ticket ticket;
   final BookingService? bookingService;
+  final bool mostrarSeguimiento;
 
   @override
   State<TicketScreen> createState() => _TicketScreenState();
@@ -30,6 +32,10 @@ class _TicketScreenState extends State<TicketScreen> {
   bool _cancelando = false;
   String? _rutaId;
   String? _nombreRuta;
+  String? _origenDestino;
+  String? _fechaHoraSalida;
+  String? _fechaHoraLlegada;
+  String? _precioTexto;
   String? _duracionEstimada;
 
   @override
@@ -55,34 +61,60 @@ class _TicketScreenState extends State<TicketScreen> {
       final rutaId =
           (viajeEncontrado['rutaId'] ?? viajeEncontrado['ruta_id'])?.toString();
       String? nombreRuta;
+      String? origenDestino;
       if (rutaId != null && rutaId.isNotEmpty) {
         final rutas = await _bookingService.api.getList('/routes');
         for (final r in rutas) {
           if (r is Map && r['id']?.toString() == rutaId) {
             nombreRuta = r['nombre']?.toString();
+            final orig = r['origen']?.toString();
+            final dest = r['destino']?.toString();
+            if (orig != null && dest != null) {
+              origenDestino = '$orig → $dest';
+            }
             break;
           }
         }
       }
 
       String? duracion;
+      String? salidaTxt;
+      String? llegadaTxt;
       final salida = DateTime.tryParse(
         viajeEncontrado['fechaHoraSalida']?.toString() ?? '',
-      );
+      )?.toLocal();
       final llegada = DateTime.tryParse(
         viajeEncontrado['fechaHoraLlegada']?.toString() ?? '',
-      );
+      )?.toLocal();
+      if (salida != null) {
+        salidaTxt =
+            '${salida.day.toString().padLeft(2, '0')}/${salida.month.toString().padLeft(2, '0')}/${salida.year} · ${salida.hour.toString().padLeft(2, '0')}:${salida.minute.toString().padLeft(2, '0')}';
+      }
+      if (llegada != null) {
+        llegadaTxt =
+            '${llegada.hour.toString().padLeft(2, '0')}:${llegada.minute.toString().padLeft(2, '0')}';
+      }
       if (salida != null && llegada != null && llegada.isAfter(salida)) {
         final mins = llegada.difference(salida).inMinutes;
         final horas = mins ~/ 60;
         final resto = mins % 60;
         duracion = horas > 0 ? '$horas h $resto min' : '$resto min';
       }
+      final precioBase = _ticket.precioPagado ?? viajeEncontrado['precio'];
+      final moneda = viajeEncontrado['moneda']?.toString() ?? 'USD';
+      final sufijoTarifa = _ticket.isHalfFare ? ' · Medio pasaje (-50%)' : '';
+      final precioTxt = precioBase != null
+          ? '\$${precioBase is num ? precioBase.toStringAsFixed(2) : precioBase} $moneda$sufijoTarifa'
+          : null;
 
       if (!mounted) return;
       setState(() {
         _rutaId = rutaId;
         _nombreRuta = nombreRuta;
+        _origenDestino = origenDestino;
+        _fechaHoraSalida = salidaTxt;
+        _fechaHoraLlegada = llegadaTxt;
+        _precioTexto = precioTxt;
         _duracionEstimada = duracion;
       });
     } catch (_) {
@@ -101,7 +133,7 @@ class _TicketScreenState extends State<TicketScreen> {
         ),
         title: const Text('Cancelar reserva'),
         content: Text(
-          '¿Deseas cancelar el asiento ${_ticket.seatNumber}? Esta acción liberará el asiento.',
+          '¿Deseas cancelar ${_ticket.locationLabel}? Esta acción liberará el cupo.',
         ),
         actions: [
           TextButton(
@@ -189,6 +221,60 @@ class _TicketScreenState extends State<TicketScreen> {
                             color: TosabusColors.carbonVerdoso,
                           ),
                         ),
+                        if (_origenDestino != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            _origenDestino!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: TosabusColors.verdeBosque,
+                            ),
+                          ),
+                        ],
+                        if (_fechaHoraSalida != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.event,
+                                size: 16,
+                                color: TosabusColors.verdeTosaBus,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Salida: $_fechaHoraSalida${_fechaHoraLlegada != null ? ' · Llegada: $_fechaHoraLlegada' : ''}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: TosabusColors.carbonVerdoso,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (_precioTexto != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.payments_outlined,
+                                size: 16,
+                                color: TosabusColors.verdeExito,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Tarifa: $_precioTexto',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: TosabusColors.carbonVerdoso,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         if (_duracionEstimada != null) ...[
                           const SizedBox(height: 6),
                           Row(
@@ -211,28 +297,32 @@ class _TicketScreenState extends State<TicketScreen> {
                             ],
                           ),
                         ],
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => BusMapScreen(
-                                  tripId: _ticket.journeyId,
-                                  routeId: _rutaId!,
+                        if (widget.mostrarSeguimiento &&
+                            _ticket.status != TicketStatus.cancelado &&
+                            _ticket.status != TicketStatus.expirado) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => BusMapScreen(
+                                    tripId: _ticket.journeyId,
+                                    routeId: _rutaId!,
+                                  ),
                                 ),
+                              );
+                            },
+                            icon: const Icon(Icons.map, size: 18),
+                            label: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Ver recorrido en el mapa (Salida → Llegada)',
+                                maxLines: 1,
+                                style: TextStyle(fontSize: 13),
                               ),
-                            );
-                          },
-                          icon: const Icon(Icons.map, size: 18),
-                          label: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Ver recorrido en el mapa (Salida → Llegada)',
-                              maxLines: 1,
-                              style: TextStyle(fontSize: 13),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -244,7 +334,10 @@ class _TicketScreenState extends State<TicketScreen> {
                   onPressed: () async {
                     final actualizado = await Navigator.of(context).push<Ticket>(
                       MaterialPageRoute<Ticket>(
-                        builder: (_) => PaymentScreen(ticket: _ticket),
+                        builder: (_) => PaymentScreen(
+                          ticket: _ticket,
+                          abrirBoletoAlFinalizar: false,
+                        ),
                       ),
                     );
                     if (actualizado != null && mounted) {
@@ -336,16 +429,18 @@ class _TarjetaAsiento extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
-            const Text(
-              'Asiento',
-              style: TextStyle(
+            Text(
+              ticket.isStanding ? 'Pasajero de pie' : 'Asiento',
+              style: const TextStyle(
                 fontSize: 14,
                 color: TosabusColors.grisMusgo,
                 fontWeight: FontWeight.w500,
               ),
             ),
             Text(
-              '${ticket.seatNumber}',
+              ticket.isStanding
+                  ? '#${ticket.standingNumber ?? 1}'
+                  : '${ticket.seatNumber}',
               style: const TextStyle(
                 fontSize: 56,
                 height: 1.1,
@@ -371,6 +466,10 @@ class _EtiquetaEstado extends StatelessWidget {
   Widget build(BuildContext context) {
     final (color, icon) = switch (status) {
       TicketStatus.reservado => (TosabusColors.naranja, Icons.schedule),
+      TicketStatus.pendienteEfectivo => (
+        TosabusColors.naranja,
+        Icons.payments_outlined,
+      ),
       TicketStatus.pagado ||
       TicketStatus.emitido => (TosabusColors.verdeExito, Icons.check_circle),
       TicketStatus.usado => (TosabusColors.grisMusgo, Icons.history),
@@ -410,11 +509,12 @@ class _SeccionQr extends StatelessWidget {
 
   final Ticket ticket;
 
-  /// El QR solo se muestra cuando el boleto fue emitido o pagado.
+  /// El QR se muestra cuando el boleto fue emitido, pagado o es voucher en efectivo.
   bool get _mostrarQr =>
       ticket.hasQrCode &&
       (ticket.status == TicketStatus.emitido ||
-          ticket.status == TicketStatus.pagado);
+          ticket.status == TicketStatus.pagado ||
+          ticket.status == TicketStatus.pendienteEfectivo);
 
   @override
   Widget build(BuildContext context) {

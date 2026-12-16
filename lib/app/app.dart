@@ -4,17 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import '../core/api/api_service.dart';
 import '../core/theme/tosabus_colors.dart';
 import '../core/theme/tosabus_theme.dart';
+import '../core/widgets/tosabus_animations.dart';
+import '../core/widgets/tosabus_bottom_nav.dart';
 import '../features/auth/auth_service.dart';
 import '../features/auth/login_screen.dart';
+import '../features/auth/splash_screen.dart';
 import '../features/bookings/ticket_history_screen.dart';
 import '../features/bookings/validate_qr_screen.dart';
 import '../features/fares/fares_screen.dart';
 import '../features/legal/privacy_policy_screen.dart';
+import '../features/profile/profile_screen.dart';
 import '../features/routes/routes_screen.dart';
 import '../features/schedules/schedules_screen.dart';
 import '../features/trips/driver_routes_screen.dart';
 import '../features/trips/driver_trip_screen.dart';
-import '../features/trips/trips_search_screen.dart';
+import '../features/trips/my_trips_screen.dart';
 
 /// Raíz de la aplicación TosaBus (T-02, T-09, T-14, T-15).
 class TosabusApp extends StatefulWidget {
@@ -22,35 +26,44 @@ class TosabusApp extends StatefulWidget {
     super.key,
     this.requireAuth = true,
     this.authService,
+    this.showSplash = false,
   });
 
   final bool requireAuth;
   final AuthService? authService;
+  final bool showSplash;
 
   @override
   State<TosabusApp> createState() => _TosabusAppState();
 }
 
 class _TosabusAppState extends State<TosabusApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
   late final AuthService _authService;
   MobileSession? _session;
+  late bool _mostrandoSplash;
 
   @override
   void initState() {
     super.initState();
     _authService = widget.authService ?? AuthService();
+    _mostrandoSplash = widget.showSplash;
   }
 
   Future<void> _cerrarSesion() async {
     final actual = _session;
-    try {
-      if (actual != null) {
-        await _authService.logout(actual.refreshToken);
-      }
-    } finally {
-      ApiService.defaultBearerToken = null;
-      if (mounted) {
-        setState(() => _session = null);
+    ApiService.defaultBearerToken = null;
+    if (mounted) {
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      setState(() => _session = null);
+    }
+    if (actual != null) {
+      try {
+        await _authService
+            .logout(actual.refreshToken)
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {
+        // La sesión local ya quedó cerrada incluso si el backend no responde.
       }
     }
   }
@@ -58,6 +71,7 @@ class _TosabusAppState extends State<TosabusApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'TosaBus',
       debugShowCheckedModeBanner: false,
       theme: tosabusTheme(),
@@ -67,20 +81,35 @@ class _TosabusAppState extends State<TosabusApp> {
         }
         return _MarcoTelefonoWeb(child: child);
       },
-      home: (widget.requireAuth && _session == null)
-          ? LoginScreen(
-              authService: _authService,
-              onAuthenticated: (sesion) => setState(() => _session = sesion),
-            )
-          : TosabusHome(
-              session: _session,
-              onLogout: widget.requireAuth ? _cerrarSesion : null,
-            ),
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 380),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: _mostrandoSplash
+            ? SplashScreen(
+                key: const ValueKey('splash'),
+                onFinished: () {
+                  if (mounted) setState(() => _mostrandoSplash = false);
+                },
+              )
+            : (widget.requireAuth && _session == null)
+                ? LoginScreen(
+                    key: const ValueKey('login'),
+                    authService: _authService,
+                    onAuthenticated: (sesion) =>
+                        setState(() => _session = sesion),
+                  )
+                : TosabusHome(
+                    key: const ValueKey('home'),
+                    session: _session,
+                    onLogout: widget.requireAuth ? _cerrarSesion : null,
+                  ),
+      ),
     );
   }
 }
 
-/// Simula la carcasa de un teléfono móvil alargado en escritorio Web para demostraciones.
+/// Simula un iPhone 17 Pro (402x874) en escritorio Web y ajusta el MediaQuery de cada pantalla.
 class _MarcoTelefonoWeb extends StatelessWidget {
   const _MarcoTelefonoWeb({required this.child});
 
@@ -88,58 +117,83 @@ class _MarcoTelefonoWeb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final altoPantalla = MediaQuery.sizeOf(context).height;
-    final altoMarco = (altoPantalla - 16).clamp(680.0, 900.0);
+    final mediaActual = MediaQuery.of(context);
 
-    return ColoredBox(
-      color: const Color(0xFFE4ECE2),
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFF6F8F7),
+            Color(0xFFE9EFEA),
+          ],
+        ),
+      ),
       child: Center(
-        child: Container(
-          width: 372,
-          height: altoMarco,
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A221C),
-            borderRadius: BorderRadius.circular(38),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x40000000),
-                blurRadius: 28,
-                offset: Offset(0, 12),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 8),
-                child: Container(
-                  width: 90,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF3A463D),
-                    borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              width: 422,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A221C),
+                borderRadius: BorderRadius.circular(44),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x40000000),
+                    blurRadius: 28,
+                    offset: Offset(0, 12),
                   ),
-                ),
+                ],
               ),
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(26),
-                  child: child,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 2),
-                child: Container(
-                  width: 110,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4C594F),
-                    borderRadius: BorderRadius.circular(4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 8),
+                    child: Container(
+                      width: 96,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0E1310),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: const Color(0xFF2E3831),
+                          width: 1,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  SizedBox(
+                    width: 402,
+                    height: 874,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(30),
+                      child: MediaQuery(
+                        data: mediaActual.copyWith(
+                          size: const Size(402, 874),
+                        ),
+                        child: child,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Container(
+                      width: 120,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4C594F),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -278,6 +332,7 @@ class _TosabusHomeState extends State<TosabusHome> {
             initialIsReturn: _conductorEsRegreso,
             initialStatus: _conductorStatus,
             driverId: conductorId,
+            showAppBar: false,
           ),
         ),
         _PestanaConfig(
@@ -288,6 +343,7 @@ class _TosabusHomeState extends State<TosabusHome> {
           pantalla: ValidateQrScreen(
             driverId: conductorId,
             initialJourneyId: tripIdActivo,
+            showAppBar: false,
           ),
         ),
         _PestanaConfig(
@@ -297,6 +353,7 @@ class _TosabusHomeState extends State<TosabusHome> {
           ),
           pantalla: DriverRoutesScreen(
             driverId: conductorId,
+            showAppBar: false,
             onSelectTrip: ({
               required tripId,
               returnTripId,
@@ -325,35 +382,35 @@ class _TosabusHomeState extends State<TosabusHome> {
     return <_PestanaConfig>[
       _PestanaConfig(
         item: const BottomNavigationBarItem(icon: Icon(Icons.route), label: 'Rutas'),
-        pantalla: RoutesScreen(passengerId: pasajeroId),
+        pantalla: RoutesScreen(passengerId: pasajeroId, showAppBar: false),
       ),
       const _PestanaConfig(
         item: BottomNavigationBarItem(
           icon: Icon(Icons.access_time),
           label: 'Horarios',
         ),
-        pantalla: SchedulesScreen(),
+        pantalla: SchedulesScreen(showAppBar: false),
       ),
       const _PestanaConfig(
         item: BottomNavigationBarItem(
           icon: Icon(Icons.payments),
           label: 'Tarifas',
         ),
-        pantalla: FaresScreen(),
+        pantalla: FaresScreen(showAppBar: false),
       ),
       _PestanaConfig(
         item: const BottomNavigationBarItem(
           icon: Icon(Icons.directions_bus),
-          label: 'Viajes',
+          label: 'Mis viajes',
         ),
-        pantalla: TripsSearchScreen(passengerId: pasajeroId),
+        pantalla: MyTripsScreen(passengerId: pasajeroId, showAppBar: false),
       ),
       _PestanaConfig(
         item: const BottomNavigationBarItem(
           icon: Icon(Icons.receipt_long),
           label: 'Boletos',
         ),
-        pantalla: TicketHistoryScreen(passengerId: pasajeroId),
+        pantalla: TicketHistoryScreen(passengerId: pasajeroId, showAppBar: false),
       ),
       if (!esPasajero) ...[
         _PestanaConfig(
@@ -364,6 +421,7 @@ class _TosabusHomeState extends State<TosabusHome> {
           pantalla: ValidateQrScreen(
             driverId: conductorId,
             initialJourneyId: _viajeProgramadoId,
+            showAppBar: false,
           ),
         ),
         _PestanaConfig(
@@ -374,6 +432,7 @@ class _TosabusHomeState extends State<TosabusHome> {
           pantalla: DriverTripScreen(
             driverId: conductorId,
             tripId: _viajeProgramadoId,
+            showAppBar: false,
           ),
         ),
       ],
@@ -384,113 +443,198 @@ class _TosabusHomeState extends State<TosabusHome> {
   Widget build(BuildContext context) {
     final pestanas = _construirPestanas();
     final indiceSeguro = _tabIndex < pestanas.length ? _tabIndex : 0;
-    final rolTexto = widget.session == null
-        ? ''
-        : widget.session!.isDriver
-            ? ' · Conductor'
-            : ' · Pasajero';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('TosaBus$rolTexto'),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.privacy_tip_outlined),
-            tooltip: 'Política de Privacidad',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PrivacyPolicyScreen(),
-                ),
-              );
-            },
-          ),
-          if (widget.onLogout != null)
-            IconButton(
-              icon: const Icon(Icons.logout),
-              tooltip: 'Cerrar sesión',
-              onPressed: widget.onLogout,
-            ),
-        ],
-      ),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
               decoration: const BoxDecoration(
-                color: TosabusColors.verdeTosaBus,
+                color: TosabusColors.blanco,
+                border: Border(
+                  bottom: BorderSide(
+                    color: TosabusColors.verdeTosaBus,
+                    width: 3,
+                  ),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
-                    Icons.directions_bus,
-                    color: TosabusColors.dorado,
-                    size: 36,
+                  Image.asset(
+                    'assets/images/logo_tosabus.png',
+                    height: 68,
+                    fit: BoxFit.contain,
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'TosaBus',
-                    style: TextStyle(
-                      color: TosabusColors.blanco,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  const SizedBox(height: 10),
                   Text(
                     widget.session == null
                         ? 'Menú principal'
                         : widget.session!.isDriver
-                            ? 'Conductor'
-                            : 'Pasajero',
+                            ? 'Cuenta Conductor'
+                            : 'Cuenta Pasajero',
                     style: const TextStyle(
-                      color: TosabusColors.cremaVerdoso,
+                      color: TosabusColors.grisMusgo,
                       fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
             ),
-            for (var i = 0; i < pestanas.length; i++)
-              ListTile(
-                leading: DefaultTextStyle.merge(
-                  style: TextStyle(
-                    color: i == indiceSeguro
-                        ? TosabusColors.verdeTosaBus
-                        : TosabusColors.carbonVerdoso,
-                  ),
-                  child: IconTheme(
-                    data: IconThemeData(
-                      color: i == indiceSeguro
-                          ? TosabusColors.verdeTosaBus
-                          : TosabusColors.carbonVerdoso,
+            ListTile(
+              leading: const Icon(
+                Icons.person_outline,
+                color: TosabusColors.verdeTosaBus,
+              ),
+              title: const Text('Perfil'),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ProfileScreen(
+                      fallbackEmail: widget.session?.email ?? '',
+                      fallbackRole: widget.session?.role ?? 'pasajero',
+                      onLogout: widget.onLogout,
                     ),
-                    child: pestanas[i].item.icon,
                   ),
-                ),
-                title: Text(
-                  pestanas[i].item.label ?? '',
-                  style: TextStyle(
-                    fontWeight:
-                        i == indiceSeguro ? FontWeight.bold : FontWeight.normal,
-                    color: i == indiceSeguro
-                        ? TosabusColors.verdeTosaBus
-                        : TosabusColors.carbonVerdoso,
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.privacy_tip_outlined,
+                color: TosabusColors.grisMusgo,
+              ),
+              title: const Text('Política de Privacidad'),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PrivacyPolicyScreen(),
                   ),
+                );
+              },
+            ),
+            if (widget.onLogout != null)
+              ListTile(
+                leading: const Icon(
+                  Icons.logout,
+                  color: TosabusColors.rojo,
                 ),
-                selected: i == indiceSeguro,
+                title: const Text(
+                  'Cerrar sesión',
+                  style: TextStyle(color: TosabusColors.rojo),
+                ),
                 onTap: () {
-                  setState(() => _tabIndex = i);
                   Navigator.of(context).pop();
+                  widget.onLogout!();
                 },
               ),
           ],
         ),
       ),
-      body: pestanas[indiceSeguro].pantalla,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              TosabusColors.blanco,
+              TosabusColors.cremaVerdoso,
+            ],
+          ),
+        ),
+        child: Stack(
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: KeyedSubtree(
+                key: ValueKey<int>(indiceSeguro),
+                child: pestanas[indiceSeguro].pantalla,
+              ),
+            ),
+            if (pestanas[indiceSeguro].item.label != 'Horarios' &&
+                !((widget.session?.isDriver ?? false) &&
+                    pestanas[indiceSeguro].item.label == 'Rutas'))
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 76,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.55, 1.0],
+                        colors: [
+                          TosabusColors.blanco,
+                          TosabusColors.blanco.withValues(alpha: 0.88),
+                          TosabusColors.blanco.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              top: 12,
+              left: 16,
+              child: SafeArea(
+                bottom: false,
+                child: Builder(
+                  builder: (ctx) => TosabusScaleTap(
+                    onTap: () => Scaffold.of(ctx).openDrawer(),
+                    child: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: TosabusColors.blanco,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: TosabusColors.verdeTosaBus,
+                          width: 1.4,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.menu,
+                        size: 21,
+                        color: TosabusColors.verdeTosaBus,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: TosabusAnimatedBottomNav(
+        currentIndex: indiceSeguro,
+        onTap: (i) => setState(() => _tabIndex = i),
+        items: pestanas.map((p) {
+          final iconWidget = p.item.icon;
+          final iconData =
+              iconWidget is Icon ? (iconWidget.icon ?? Icons.circle) : Icons.circle;
+          return TosabusNavItem(
+            icon: iconData,
+            label: p.item.label ?? '',
+          );
+        }).toList(),
+      ),
     );
   }
 }

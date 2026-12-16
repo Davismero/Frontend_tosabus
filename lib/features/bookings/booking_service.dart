@@ -22,18 +22,42 @@ class BookingService {
   final ApiService api;
   BookingService({ApiService? api}) : api = api ?? ApiService();
 
-  /// Reserva un asiento en un viaje y devuelve el boleto creado.
-  /// Lanza excepción si el asiento ya está ocupado (RF-11: sin duplicados).
+  /// Reserva un asiento (manual o automático) o un cupo de pie en un viaje.
+  /// Lanza excepción si no hay disponibilidad (RF-11: sin duplicados).
   Future<Ticket> reserveSeat({
     required String journeyId,
     required String passengerId,
-    required int seatNumber,
+    int? seatNumber,
+    String tipoUbicacion = 'asiento',
+    bool asignacionAutomatica = false,
+    String? paradaOrigenId,
+    String? paradaDestinoId,
+    String categoriaTarifa = 'general',
   }) async {
-    final res = await api.post('/bookings', {
+    final payload = <String, dynamic>{
       'viajeId': journeyId,
       'pasajeroId': passengerId,
-      'numeroAsiento': seatNumber,
-    });
+      'tipoUbicacion': tipoUbicacion,
+      'asignacionAutomatica': asignacionAutomatica,
+      'categoriaTarifa': categoriaTarifa,
+    };
+    if (seatNumber != null) {
+      payload['numeroAsiento'] = seatNumber;
+    }
+    if (paradaOrigenId != null && paradaOrigenId.isNotEmpty) {
+      payload['paradaOrigenId'] = paradaOrigenId;
+    }
+    if (paradaDestinoId != null && paradaDestinoId.isNotEmpty) {
+      payload['paradaDestinoId'] = paradaDestinoId;
+    }
+    final res = await api.post('/bookings', payload);
+    final data = jsonDecode(res) as Map<String, dynamic>;
+    return Ticket.fromJson(data);
+  }
+
+  /// Convierte una reserva en voucher QR para pagar en efectivo al conductor.
+  Future<Ticket> requestCashVoucher(String bookingId) async {
+    final res = await api.post('/bookings/$bookingId/solicitar-efectivo', null);
     final data = jsonDecode(res) as Map<String, dynamic>;
     return Ticket.fromJson(data);
   }
@@ -82,12 +106,14 @@ class BookingService {
     required String qrCode,
     required String driverId,
     required String journeyId,
+    bool approveCash = false,
   }) async {
     try {
       final res = await api.post('/bookings/validar-qr', {
         'codigoQR': qrCode.trim(),
         'conductorId': driverId,
         'viajeId': journeyId.trim(),
+        if (approveCash) 'aprobarEfectivo': true,
       });
       final data = jsonDecode(res) as Map<String, dynamic>;
       return Ticket.fromJson(data);

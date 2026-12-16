@@ -20,10 +20,12 @@ class TicketHistoryScreen extends StatefulWidget {
     super.key,
     required this.passengerId,
     this.bookingService,
+    this.showAppBar = true,
   });
 
   final String passengerId;
   final BookingService? bookingService;
+  final bool showAppBar;
 
   @override
   State<TicketHistoryScreen> createState() => _TicketHistoryScreenState();
@@ -34,6 +36,7 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
 
   late final BookingService _service;
   List<Ticket> _boletos = const [];
+  Map<String, Map<String, String>> _viajesDetalle = const {};
   TicketHistoryFilter _filtro = TicketHistoryFilter.todos;
   bool _cargando = true;
   String? _error;
@@ -71,9 +74,39 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
         }
         vigentes.add(b);
       }
+
+      final detallePorViaje = <String, Map<String, String>>{};
+      try {
+        final viajes = await _service.api.getList('/trips');
+        final rutas = await _service.api.getList('/routes');
+        final rutasPorId = <String, Map<String, dynamic>>{};
+        for (final r in rutas) {
+          if (r is Map && r['id'] != null && r['nombre'] != null) {
+            rutasPorId[r['id'].toString()] = Map<String, dynamic>.from(r);
+          }
+        }
+        for (final v in viajes) {
+          if (v is Map && v['id'] != null && v['rutaId'] != null) {
+            final vId = v['id'].toString();
+            final ruta = rutasPorId[v['rutaId'].toString()];
+            final salidaDt = DateTime.tryParse(
+              v['fechaHoraSalida']?.toString() ?? '',
+            )?.toLocal();
+            final fechaTxt = salidaDt != null
+                ? '${salidaDt.day.toString().padLeft(2, '0')}/${salidaDt.month.toString().padLeft(2, '0')}/${salidaDt.year} · ${salidaDt.hour.toString().padLeft(2, '0')}:${salidaDt.minute.toString().padLeft(2, '0')}'
+                : '';
+            detallePorViaje[vId] = {
+              'ruta': ruta?['nombre']?.toString() ?? 'Ruta TosaBus',
+              'fecha': fechaTxt,
+            };
+          }
+        }
+      } catch (_) {}
+
       if (!mounted) return;
       setState(() {
         _boletos = vigentes;
+        _viajesDetalle = detallePorViaje;
         _cargando = false;
       });
     } catch (_) {
@@ -148,6 +181,10 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
   (Color, IconData) _estiloEstado(TicketStatus status) {
     return switch (status) {
       TicketStatus.reservado => (TosabusColors.naranja, Icons.schedule),
+      TicketStatus.pendienteEfectivo => (
+        TosabusColors.naranja,
+        Icons.payments_outlined,
+      ),
       TicketStatus.pagado ||
       TicketStatus.emitido => (TosabusColors.verdeExito, Icons.check_circle),
       TicketStatus.usado => (TosabusColors.grisMusgo, Icons.history),
@@ -162,11 +199,19 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
     final filtrados = _boletosFiltrados;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Historial de boletos')),
+      backgroundColor: widget.showAppBar ? null : Colors.transparent,
+      appBar: widget.showAppBar
+          ? AppBar(title: const Text('Historial de boletos'))
+          : null,
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              widget.showAppBar ? 16 : 68,
+              16,
+              8,
+            ),
             child: Row(
               children: TicketHistoryFilter.values.map((opcion) {
                 final seleccionado = _filtro == opcion;
@@ -230,21 +275,35 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
                                 final (color, icon) = _estiloEstado(boleto.status);
                                 final esInactivo = boleto.isPast;
                                 final diasRestantes = _diasRestantes(boleto);
+                                final info = _viajesDetalle[boleto.journeyId];
+                                final rutaTxt = info?['ruta'];
+                                final fechaTxt = info?['fecha'];
+                                final etiqueta = boleto.isStanding
+                                    ? 'De pie #${boleto.standingNumber ?? 1}'
+                                    : 'Asiento ${boleto.seatNumber}';
+                                final titulo = rutaTxt != null
+                                    ? '$etiqueta · $rutaTxt'
+                                    : etiqueta;
+                                final subtitulo = esInactivo
+                                    ? '${boleto.status.label} • Se elimina en $diasRestantes días'
+                                    : [
+                                        boleto.status.label,
+                                        if (fechaTxt != null && fechaTxt.isNotEmpty)
+                                          fechaTxt,
+                                      ].join(' · ');
                                 return Card(
                                   margin: const EdgeInsets.only(bottom: 12),
                                   child: ListTile(
                                     leading: Icon(icon, color: color),
                                     title: Text(
-                                      'Asiento ${boleto.seatNumber}',
+                                      titulo,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w600,
                                         color: TosabusColors.carbonVerdoso,
                                       ),
                                     ),
                                     subtitle: Text(
-                                      esInactivo
-                                          ? '${boleto.status.label} • Se elimina en $diasRestantes días'
-                                          : '${boleto.status.label} • Viaje ${boleto.journeyId}',
+                                      subtitulo,
                                       style: const TextStyle(
                                         color: TosabusColors.grisMusgo,
                                       ),

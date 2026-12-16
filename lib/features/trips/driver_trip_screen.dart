@@ -21,6 +21,7 @@ class DriverTripScreen extends StatefulWidget {
     this.routeName,
     this.tripsService,
     this.trackingService,
+    this.showAppBar = true,
   });
 
   final String tripId;
@@ -34,6 +35,7 @@ class DriverTripScreen extends StatefulWidget {
   final String? routeName;
   final TripsService? tripsService;
   final TrackingService? trackingService;
+  final bool showAppBar;
 
   @override
   State<DriverTripScreen> createState() => _DriverTripScreenState();
@@ -291,9 +293,10 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     final (tituloEstado, colorEstado, iconoEstado) = _infoEstado();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Control de viaje')),
+      backgroundColor: widget.showAppBar ? null : Colors.transparent,
+      appBar: widget.showAppBar ? AppBar(title: const Text('Control de viaje')) : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, widget.showAppBar ? 16 : 68, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
-import 'package:tosabus_mobile/features/bookings/booking_screen.dart';
+import 'package:tosabus_mobile/features/bookings/auto_booking_flow.dart';
 import 'package:tosabus_mobile/features/routes/routes_service.dart';
 import 'package:tosabus_mobile/features/trips/trips_service.dart';
 
@@ -32,6 +32,7 @@ class _TripsSearchScreenState extends State<TripsSearchScreen> {
 
   bool _cargandoRutas = true;
   bool _cargando = false;
+  bool _reservando = false;
   bool _busquedaRealizada = false;
   String? _origenSeleccionado;
   String? _destinoSeleccionado;
@@ -133,6 +134,34 @@ class _TripsSearchScreenState extends State<TripsSearchScreen> {
       if (mounted) {
         setState(() => _cargando = false);
       }
+    }
+  }
+
+  String _formatearFechaHora(Object? valor) {
+    final texto = valor?.toString() ?? '';
+    final dt = DateTime.tryParse(texto)?.toLocal();
+    if (dt == null) return texto.isEmpty ? 'N/D' : texto;
+    final dd = dt.day.toString().padLeft(2, '0');
+    final mm = dt.month.toString().padLeft(2, '0');
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final min = dt.minute.toString().padLeft(2, '0');
+    return '$dd/$mm/${dt.year} · $hh:$min';
+  }
+
+  Future<void> _solicitarBoletoAutomatico(Map<String, dynamic> viaje) async {
+    final viajeId = viaje['id']?.toString() ?? '';
+    if (viajeId.isEmpty || _reservando) return;
+    final precioNum = double.tryParse(viaje['precio']?.toString() ?? '') ?? 1.25;
+
+    setState(() => _reservando = true);
+    await reservarYRedirigirAPago(
+      context: context,
+      journeyId: viajeId,
+      passengerId: widget.passengerId,
+      amount: precioNum,
+    );
+    if (mounted) {
+      setState(() => _reservando = false);
     }
   }
 
@@ -281,12 +310,12 @@ class _TripsSearchScreenState extends State<TripsSearchScreen> {
                   final viaje = Map<String, dynamic>.from(
                     _viajes[index] as Map,
                   );
-                  final salida = viaje['fechaHoraSalida'] ??
-                      viaje['horario']?['hora_salida'] ??
-                      'N/D';
-                  final llegada = viaje['fechaHoraLlegada'] ??
-                      viaje['horario']?['hora_llegada'] ??
-                      'N/D';
+                  final salida = _formatearFechaHora(
+                    viaje['fechaHoraSalida'] ?? viaje['horario']?['hora_salida'],
+                  );
+                  final llegada = _formatearFechaHora(
+                    viaje['fechaHoraLlegada'] ?? viaje['horario']?['hora_llegada'],
+                  );
                   final precio = viaje['precio'] ?? 'N/D';
                   final moneda = viaje['moneda'] ?? 'USD';
                   final viajeId = viaje['id'] as String? ?? '';
@@ -303,19 +332,16 @@ class _TripsSearchScreenState extends State<TripsSearchScreen> {
                           Text('Precio: \$$precio $moneda'),
                         ],
                       ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: viajeId.isEmpty
+                      trailing: _reservando
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.chevron_right),
+                      onTap: (viajeId.isEmpty || _reservando)
                           ? null
-                          : () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => BookingScreen(
-                                    journeyId: viajeId,
-                                    passengerId: widget.passengerId,
-                                  ),
-                                ),
-                              );
-                            },
+                          : () => _solicitarBoletoAutomatico(viaje),
                     ),
                   );
                 },

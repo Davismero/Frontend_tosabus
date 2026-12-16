@@ -46,6 +46,13 @@ class ApiService {
         body: body == null ? null : jsonEncode(body),
       );
     }
+    if (method.toUpperCase() == 'PATCH') {
+      return client.patch(
+        url,
+        headers: effectiveHeaders,
+        body: body == null ? null : jsonEncode(body),
+      );
+    }
     if (method.toUpperCase() == 'DELETE') {
       return client.delete(url, headers: effectiveHeaders);
     }
@@ -94,6 +101,25 @@ class ApiService {
     final res = await _request(
       path,
       method: 'POST',
+      headers: effectiveHeaders,
+      body: body,
+    );
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return res.body;
+    }
+    throw Exception('Error ${res.statusCode}: ${res.body}');
+  }
+
+  Future<String> patch(
+    String path,
+    dynamic body, {
+    Map<String, String> headers = const {},
+  }) async {
+    final effectiveHeaders = Map<String, String>.from(headers)
+      ..addAll({'Content-Type': 'application/json'});
+    final res = await _request(
+      path,
+      method: 'PATCH',
       headers: effectiveHeaders,
       body: body,
     );
