@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
+import 'package:tosabus_mobile/core/widgets/tosabus_animations.dart';
 import 'package:tosabus_mobile/features/fares/fares_service.dart';
 import 'package:tosabus_mobile/features/routes/routes_service.dart';
 
@@ -10,11 +11,13 @@ class FaresScreen extends StatefulWidget {
     this.nombreRuta = '',
     this.faresService,
     this.routesService,
+    this.showAppBar = true,
   });
   final String rutaId;
   final String nombreRuta;
   final FaresService? faresService;
   final RoutesService? routesService;
+  final bool showAppBar;
 
   @override
   State<FaresScreen> createState() => _FaresScreenState();
@@ -164,23 +167,33 @@ class _FaresScreenState extends State<FaresScreen> {
 
     if (_cargando) {
       return Scaffold(
-        appBar: AppBar(title: Text(titulo)),
+        backgroundColor: widget.showAppBar ? null : Colors.transparent,
+        appBar: widget.showAppBar ? AppBar(title: Text(titulo)) : null,
         body: const Center(child: CircularProgressIndicator()),
       );
     }
     return Scaffold(
-      appBar: AppBar(
-        title: Text(titulo),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.calendar_today),
-            onPressed: _cambiarFecha,
-          ),
-        ],
-      ),
+      backgroundColor: widget.showAppBar ? null : Colors.transparent,
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: Text(titulo),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.calendar_today),
+                  onPressed: _cambiarFecha,
+                ),
+              ],
+            )
+          : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          widget.showAppBar ? 16 : 68,
+          16,
+          16,
+        ),
+        child: TosabusFadeSlideIn(
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_precioTramo != null) ...[
@@ -260,6 +273,7 @@ class _FaresScreenState extends State<FaresScreen> {
                 },
               ),
           ],
+        ),
         ),
       ),
     );

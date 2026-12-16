@@ -11,18 +11,19 @@ void main() {
   ) async {
     await tester.pumpWidget(const TosabusApp(requireAuth: false));
 
-    expect(find.text('TosaBus'), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
 
     expect(find.text('Rutas'), findsWidgets);
-    expect(find.text('Horarios'), findsOneWidget);
-    expect(find.text('Tarifas'), findsOneWidget);
-    expect(find.text('Viajes'), findsOneWidget);
+    expect(find.text('Horarios'), findsWidgets);
+    expect(find.text('Tarifas'), findsWidgets);
+    expect(find.text('Mis viajes'), findsWidgets);
     expect(find.text('Reservar'), findsNothing);
-    expect(find.text('Boletos'), findsOneWidget);
-    expect(find.text('Validar QR'), findsOneWidget);
-    expect(find.text('Mi viaje'), findsOneWidget);
+    expect(find.text('Boletos'), findsWidgets);
+    expect(find.text('Validar QR'), findsWidgets);
+    expect(find.text('Mi viaje'), findsWidgets);
+    expect(find.text('Perfil'), findsWidgets);
     expect(find.text('Mapa'), findsNothing);
   });
 

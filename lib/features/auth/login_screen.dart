@@ -82,41 +82,40 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('TosaBus'),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.privacy_tip_outlined),
-            tooltip: 'Política de Privacidad',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PrivacyPolicyScreen(),
-                ),
-              );
-            },
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              TosabusColors.blanco,
+              TosabusColors.cremaVerdoso,
+            ],
           ),
-        ],
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Icon(
-                      Icons.directions_bus,
-                      size: 48,
-                      color: TosabusColors.verdeTosaBus,
-                    ),
-                    const SizedBox(height: 12),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Image.asset(
+                            'assets/images/logo_tosabus.png',
+                            height: 96,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                          ),
+                        ),
+                    const SizedBox(height: 6),
                     Text(
                       _modoRegistro ? 'Crear cuenta' : 'Iniciar sesión',
                       textAlign: TextAlign.center,
@@ -132,7 +131,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(color: TosabusColors.grisMusgo),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -172,15 +171,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                     ],
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 14),
                     ElevatedButton(
                       onPressed: _cargando ? null : _enviar,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: TosabusColors.verdeTosaBus,
                         foregroundColor: TosabusColors.blanco,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(24),
                         ),
                       ),
                       child: _cargando
@@ -194,7 +193,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             )
                           : Text(_modoRegistro ? 'Registrarme' : 'Ingresar'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 6),
                     TextButton(
                       onPressed: _cargando
                           ? null
@@ -202,6 +201,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 _modoRegistro = !_modoRegistro;
                                 _error = null;
                               }),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
@@ -212,7 +214,27 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const Divider(height: 24),
+                    Tooltip(
+                      message: 'Política de Privacidad',
+                      child: TextButton.icon(
+                        onPressed: _cargando
+                            ? null
+                            : () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const PrivacyPolicyScreen(),
+                                  ),
+                                );
+                              },
+                        icon: const Icon(Icons.privacy_tip_outlined, size: 16),
+                        label: const Text('Política de Privacidad'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: TosabusColors.grisMusgo,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 14),
                     const Text(
                       'Accesos rápidos de demo:',
                       textAlign: TextAlign.center,
@@ -278,6 +300,8 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
+        ),
+      ),
         ),
       ),
     );

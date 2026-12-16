@@ -29,6 +29,12 @@ abstract final class TosabusColors {
   /// Fondo de pantallas.
   static const Color cremaVerdoso = Color(0xFFF5F9F3);
 
+  /// Fondo suave menta estilo pill/squircle para botones secundarios e iconos.
+  static const Color verdeMentaSuave = Color(0xFFE8F8EA);
+
+  /// Borde suave menta para botones secundarios compactos.
+  static const Color bordeMenta = Color(0xFF8CD995);
+
   /// Superficie de tarjetas y contenedores.
   static const Color blanco = Color(0xFFFFFFFF);
 

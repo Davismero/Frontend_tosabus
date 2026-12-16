@@ -30,6 +30,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
   int? _selectedSeat;
   Set<int> _occupiedSeats = <int>{};
+  int _standingCount = 0;
   bool _loadingSeats = true;
   bool _isLoading = false;
   String? _errorMessage;
@@ -46,13 +47,16 @@ class _BookingScreenState extends State<BookingScreen> {
     setState(() => _loadingSeats = true);
     try {
       final boletos = await _service.listTickets(journeyId: widget.journeyId);
-      final ocupados = boletos
-          .where((b) => b.isUpcoming)
+      final activos = boletos.where((b) => b.isUpcoming).toList();
+      final ocupados = activos
+          .where((b) => !b.isStanding && b.seatNumber > 0)
           .map((b) => b.seatNumber)
           .toSet();
+      final dePie = activos.where((b) => b.isStanding).length;
       if (!mounted) return;
       setState(() {
         _occupiedSeats = ocupados;
+        _standingCount = dePie;
         _loadingSeats = false;
       });
     } catch (_) {
@@ -105,6 +109,44 @@ class _BookingScreenState extends State<BookingScreen> {
         _isLoading = false;
         _errorMessage =
             'No se pudo reservar el asiento. Puede que ya esté ocupado.';
+      });
+      await _loadOccupiedSeats();
+    }
+  }
+
+  Future<void> _reserveStanding({required bool irAPagar}) async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final ticket = await _service.reserveSeat(
+        journeyId: widget.journeyId,
+        passengerId: widget.passengerId,
+        tipoUbicacion: 'de_pie',
+      );
+      if (!mounted) return;
+      setState(() {
+        _standingCount += 1;
+        _selectedSeat = null;
+        _isLoading = false;
+      });
+      if (irAPagar) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PaymentScreen(ticket: ticket),
+          ),
+        );
+        await _loadOccupiedSeats();
+        return;
+      }
+      await _mostrarConfirmacion(ticket);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage =
+            'No hay cupo disponible para pasajeros de pie en este viaje.';
       });
       await _loadOccupiedSeats();
     }
@@ -208,6 +250,25 @@ class _BookingScreenState extends State<BookingScreen> {
                     ),
                   ],
                 ),
+                if (_occupiedSeats.length >= widget.totalSeats) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _isLoading
+                          ? null
+                          : () => _reserveStanding(irAPagar: true),
+                      icon: const Icon(Icons.directions_walk),
+                      label: Text(
+                        'Bus lleno · Viajar de pie (actuales: $_standingCount)',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: TosabusColors.dorado,
+                        foregroundColor: TosabusColors.carbonVerdoso,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

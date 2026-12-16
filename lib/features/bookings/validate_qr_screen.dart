@@ -3,7 +3,7 @@ import 'package:tosabus_mobile/core/theme/tosabus_colors.dart';
 import 'package:tosabus_mobile/features/bookings/booking_service.dart';
 import 'package:tosabus_mobile/features/bookings/ticket.dart';
 
-enum _QrResultadoTipo { valido, usado, invalido }
+enum _QrResultadoTipo { valido, efectivoPendiente, usado, invalido }
 
 /// Pantalla de validación de boletos QR para el conductor (T-20, RF-16).
 class ValidateQrScreen extends StatefulWidget {
@@ -12,11 +12,13 @@ class ValidateQrScreen extends StatefulWidget {
     required this.driverId,
     this.initialJourneyId = '',
     this.bookingService,
+    this.showAppBar = true,
   });
 
   final String driverId;
   final String initialJourneyId;
   final BookingService? bookingService;
+  final bool showAppBar;
 
   @override
   State<ValidateQrScreen> createState() => _ValidateQrScreenState();
@@ -87,11 +89,21 @@ class _ValidateQrScreenState extends State<ValidateQrScreen> {
         journeyId: viajeId,
       );
       if (!mounted) return;
+      if (ticket.status == TicketStatus.pendienteEfectivo) {
+        setState(() {
+          _validando = false;
+          _tipoResultado = _QrResultadoTipo.efectivoPendiente;
+          _mensajeResultado =
+              'Voucher en efectivo (${ticket.locationLabel}). Cobra al pasajero antes de aprobar el abordaje.';
+          _boletoValidado = ticket;
+        });
+        return;
+      }
       setState(() {
         _validando = false;
         _tipoResultado = _QrResultadoTipo.valido;
         _mensajeResultado =
-            'Boleto válido. Asiento ${ticket.seatNumber} habilitado para abordar.';
+            'Boleto válido. ${ticket.locationLabel} habilitado para abordar.';
         _boletoValidado = ticket;
       });
     } on QrValidationException catch (e) {
@@ -115,12 +127,44 @@ class _ValidateQrScreenState extends State<ValidateQrScreen> {
     }
   }
 
+  Future<void> _aprobarEfectivo() async {
+    final qr = _qrController.text.trim();
+    final viajeId = _viajeController.text.trim();
+    if (qr.isEmpty || viajeId.isEmpty) return;
+
+    setState(() => _validando = true);
+    try {
+      final ticket = await _service.validateQr(
+        qrCode: qr,
+        driverId: widget.driverId,
+        journeyId: viajeId,
+        approveCash: true,
+      );
+      if (!mounted) return;
+      setState(() {
+        _validando = false;
+        _tipoResultado = _QrResultadoTipo.valido;
+        _mensajeResultado =
+            'Cobro en efectivo aprobado. ${ticket.locationLabel} habilitado para abordar.';
+        _boletoValidado = ticket;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _validando = false;
+        _tipoResultado = _QrResultadoTipo.invalido;
+        _mensajeResultado = 'No se pudo aprobar el cobro en efectivo.';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Validar boleto QR')),
+      backgroundColor: widget.showAppBar ? null : Colors.transparent,
+      appBar: widget.showAppBar ? AppBar(title: const Text('Validar boleto QR')) : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, widget.showAppBar ? 16 : 68, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -176,6 +220,11 @@ class _ValidateQrScreenState extends State<ValidateQrScreen> {
                 tipo: _tipoResultado!,
                 mensaje: _mensajeResultado ?? '',
                 ticket: _boletoValidado,
+                onAprobarEfectivo:
+                    _tipoResultado == _QrResultadoTipo.efectivoPendiente &&
+                            !_validando
+                        ? _aprobarEfectivo
+                        : null,
               ),
             ],
           ],
@@ -190,11 +239,13 @@ class _TarjetaResultadoQr extends StatelessWidget {
     required this.tipo,
     required this.mensaje,
     this.ticket,
+    this.onAprobarEfectivo,
   });
 
   final _QrResultadoTipo tipo;
   final String mensaje;
   final Ticket? ticket;
+  final VoidCallback? onAprobarEfectivo;
 
   @override
   Widget build(BuildContext context) {
@@ -203,6 +254,11 @@ class _TarjetaResultadoQr extends StatelessWidget {
         'Boleto válido',
         TosabusColors.verdeExito,
         Icons.check_circle,
+      ),
+      _QrResultadoTipo.efectivoPendiente => (
+        'Cobro en efectivo pendiente',
+        TosabusColors.naranja,
+        Icons.payments_outlined,
       ),
       _QrResultadoTipo.usado => (
         'Boleto usado',
@@ -249,6 +305,22 @@ class _TarjetaResultadoQr extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   color: TosabusColors.grisMusgo,
+                ),
+              ),
+            ],
+            if (onAprobarEfectivo != null) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: onAprobarEfectivo,
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: const Text('Confirmar cobro en efectivo y abordar'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: TosabusColors.verdeExito,
+                    foregroundColor: TosabusColors.blanco,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
                 ),
               ),
             ],
